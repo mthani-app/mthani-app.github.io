@@ -1,6 +1,6 @@
 /* مثاني: يفتح بدون إنترنت، ويجيب أحدث نسخة إذا توفر الإنترنت */
-var C="mthani-v2";
-var CORE=["./","./index.html","./manifest.json","./logo-w.png","./logo-full.png","./icon-192.png","./icon-512.png"];
+var C="mthani-v3";
+var CORE=["./","./index.html","./manifest.json","./logo-w.png","./logo-full.png","./logo-full-w.png","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",function(e){e.waitUntil(caches.open(C).then(function(c){return Promise.all(CORE.map(function(u){return c.add(u).catch(function(){});}));}).then(function(){return self.skipWaiting();}));});
 self.addEventListener("activate",function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf("mthani-tahdeer")===0&&k!==C;}).map(function(k){return caches.delete(k);}));}).then(function(){return self.clients.claim();}));});
 self.addEventListener("fetch",function(e){var r=e.request;if(r.method!=="GET")return;var u=new URL(r.url);

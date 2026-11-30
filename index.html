@@ -202,6 +202,7 @@ table.heat td.n{color:inherit;font-weight:500;background:none}
 .quick .qk{max-width:520px}.qname{font-size:clamp(28px,8vw,40px);font-weight:700;text-align:center;margin:18px 0 4px;line-height:1.3}.qbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.qb{min-height:58px;border-radius:14px;border:2px solid var(--c);background:var(--bg);color:var(--ink);font:inherit;font-size:18px;font-weight:700;cursor:pointer}.qb.on{background:var(--c);color:#fff}.q2 .qb{min-height:48px;font-size:16px}
 .quick .obar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0}.quick .obar i{display:block;height:100%;background:var(--te)}
 .note.news{border-inline-start:4px solid var(--te);display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.alogo{height:150px!important}.dkl{display:none!important}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .lt{display:none!important}:root:not([data-theme=light]) .dkl{display:block!important}}:root[data-theme=dark] .lt{display:none!important}:root[data-theme=dark] .dkl{display:block!important}.phero img.lt,.phero img.dkl{height:90px}
 .seg{grid-template-columns:repeat(4,minmax(0,1fr))!important;width:min(420px,100%)!important}
 .hzl{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:4px;font-size:13.5px}.hzc i{font-style:normal;background:var(--c);color:#fff;border-radius:6px;padding:0 6px;font-size:12px}.hzb{font-weight:700}
 .hzd{max-width:640px}.hzr{margin-top:10px}.hzg{display:grid;grid-template-columns:auto minmax(0,1fr) 70px;gap:6px;align-items:center;margin-top:6px}.hzg span{font-weight:500}.hzg select,.hzg input{min-height:42px}
@@ -647,7 +648,7 @@ function pDataAll(list){const keep=ui.term;ui.term=S.cfg.cur;try{const rows=calc
   return {hz:hzPortal(st),sibs,hid:HIDN(),sid:st.id,name:st.name,batch:batchName(st.b),title:hTitle(),logo:S.cfg.logo||'',term:TERM().name,pct:r.pct==null?null:r.pct,c,ty:r.ty||0,tn:r.tn||0,pts:r.pts||0,bp:r.bp||0,weeks}})}finally{ui.term=keep}}
 function portalHTML(d,preview){const lg=d.logo||(d.hid==='wtd'?'logo-full.png':'');const tas=d.ty+d.tn;
  let h=`<div class="portal">${preview?'<div class="note">معاينة: هذي الصفحة اللي يشوفها ولي الأمر لما يفتح رابطه الخاص.</div>':''}
- <div class="phero">${lg?`<img src="${esc(lg)}" alt="">`:''}<div><div class="mut">${esc(d.title)} · ${esc(d.term||'')}</div><h1>${esc(d.name)}</h1><div class="mut">${esc(d.batch||'')}</div></div></div>
+ <div class="phero">${d.logo?`<img src="${esc(d.logo)}" alt="">`:'<img src="logo-full.png" alt="" class="lt"><img src="logo-full-w.png" alt="" class="dkl">'}<div><div class="mut">${esc(d.title)} · ${esc(d.term||'')}</div><h1>${esc(d.name)}</h1><div class="mut">${esc(d.batch||'')}</div></div></div>
  <div class="kpis"><div class="kpi"><b>${pctT(d.pct)}</b>نسبة الحضور</div><div class="kpi"><b>${num(d.pts||0)}</b>مجموع النقاط</div>${tas?`<div class="kpi"><b>${d.ty}/${tas}</b>مرات التسميع</div>`:''}</div>
  <div class="sum">${ST.map(x=>`<span class="pill" style="--c:${x.hex};background:var(--card)"><span class="dot"></span>${x.l}: ${(d.c||{})[x.k]||0}</span>`).join('')}</div>${(d.sibs||[]).length?`<div class="note tip"><span>إخوانه في الحلقة:</span><span class="acts">${d.sibs.map(x=>`<a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(location.pathname)}#p-${esc(x.t)}">${esc(x.n)}</a>`).join('')}</span></div>`:''}${d.hz?hzPortalHTML(d.hz):''}<h2>السجل أسبوعاً بأسبوع</h2>`;
  if(!(d.weeks||[]).length)h+='<p class="mut">ما فيه تحضير مسجّل للحين.</p>';
@@ -1605,7 +1606,7 @@ function authView(kind,extra){const u=authUser,em=u&&u.email?esc(u.email):'';let
   <div class="acts"><button class="btn g" data-au="recheck">تحقق الحين</button><button class="btn g" data-au="out">خروج</button></div>`;
  else b=`<h1>تعذّر الاتصال</h1><p>${esc(extra||'تأكد من الإنترنت وحدّث الصفحة.')}</p>${FBDBG?`<p class="mut" dir="ltr" style="font-size:12px">${esc(FBDBG)}</p>`:''}<div class="acts"><button class="btn" data-au="reload">تحديث</button></div>`;
  const cb=HIDV==='wtd'?{t:'حلقات جامع محمد بن سلطان',l:'logo-full.png'}:(()=>{try{return JSON.parse(localStorage.getItem('msh-brand-'+HIDV)||'null')}catch(e){return null}})()||{t:'',l:''};if(cb.t)applyBrand(cb.t,HIDV==='wtd'?'logo-w.png':cb.l);
- AUTHV=`<section class="authc">${cb.l?`<img src="${esc(cb.l)}" alt="" class="alogo">`:''}${b}</section>`;document.body.classList.add('authm');main.innerHTML=AUTHV;
+ AUTHV=`<section class="authc">${HIDV==='wtd'?'<img src="logo-full.png" alt="شعار المجمع" class="alogo lt"><img src="logo-full-w.png" alt="شعار المجمع" class="alogo dkl">':cb.l?`<img src="${esc(cb.l)}" alt="" class="alogo">`:''}${b}</section>`;document.body.classList.add('authm');main.innerHTML=AUTHV;
  const f=$('#aEm');if(f)setTimeout(()=>f.focus(),0)}
 function aMsg(m,ok){const e=$('#aErr');if(e){e.textContent=m;e.classList.toggle('ok',!!ok)}}
 async function authAct(a){const em=($('#aEm')||{}).value,pw=($('#aPw')||{}).value;
