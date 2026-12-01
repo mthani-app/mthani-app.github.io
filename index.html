@@ -1588,7 +1588,7 @@ function expSession(){const n=ui.week,s=sessions(n).find(x=>x.key===ui.sess);if(
 function filterLabel(){return [ui.stW==='all'?'كل الأسابيع':'الأسبوع '+ui.stW,ui.stP==='all'?'كل البرامج':(prog(ui.stP)||{}).name,ui.stB==='all'?'كل الحلقات':batchName(ui.stB)].join(' · ')}
 function expStats(){const {rows}=calc();
  openExport({title:'إحصائيات الحضور',sub:TERM().name+' · '+filterLabel(),cols:[{t:'#',w:40},{t:'الطالب',w:220,a:'r',b:1},{t:'الحلقة',w:90},...ST.map(x=>({t:x.s,w:66})),{t:'الحضور',w:80},{t:'إضافي',w:68,neg:1},{t:'النقاط',w:90,b:1,neg:1}],
-  rows:rows.map((r,i)=>({cells:[i+1,r.s.name,batchName(r.s.b).replace('حلقة ',''),...ST.map(x=>r[x.k]||'—'),pctT(r.pct),r.bp?sgn(r.bp):'—',r.pts]}))},'إحصائيات-الحضور')}
+  rows:rows.map((r,i)=>({cells:[i+1,r.s.name,batchName(r.s.b).replace(/^(ال)?حلقة /,''),...ST.map(x=>r[x.k]||'—'),pctT(r.pct),r.bp?sgn(r.bp):'—',r.pts]}))},'إحصائيات-الحضور')}
 function expTerm(){const {rows,sessCount}=calc({stW:'all',stP:'all',stB:'all'});let n=0,a=0;rows.forEach(r=>{n+=r.n;a+=r.sh+r.p+r.l});
  const hol=Array.from({length:NW()},(_,i)=>isHol(i+1)).filter(Boolean).length,out=[];
  const bp=S.cfg.batches.map(b=>{let bn=0,ba=0;rows.filter(r=>r.s.b===b.id).forEach(r=>{bn+=r.n;ba+=r.sh+r.p+r.l});return {b,v:bn?ba/bn:null}}).filter(x=>x.v!=null).sort((x,y)=>y.v-x.v);

@@ -586,6 +586,8 @@ s=s.replace("Lalezar,","\"Aref Ruqaa\",")
 s=s.replace("وللنص","وIBM Plex Sans Arabic للنص")
 s=s.replace("--mut:#66665c","--mut:#4d4e45")
 assert 'Lalezar' not in s and 'family=IBM+Plex+Sans+Arabic' in s and 'family=Aref+Ruqaa' in s
+# إصلاح «الالأولى»: حذف كلمة «حلقة» مع «ال» التعريف إن وُجدت
+R("batchName(r.s.b).replace('حلقة ','')","batchName(r.s.b).replace(/^(ال)?حلقة /,'')")
 # اتجاه الأرقام: عزل التواريخ والعدّادات (LTR) في عناصر الواجهة فقط (لا النصوص المصدَّرة)
 import re as _re
 _fm=r"fmt\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)"
