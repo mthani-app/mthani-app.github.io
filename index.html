@@ -676,7 +676,7 @@ function pView(h){PORTALV=h;document.body.classList.add('pmode');render()}
 function portalLocal(){const st=S.students.find(x=>x.id===PTOK||x.portal===PTOK);pView(st?portalHTML(pDataAll([st])[0],true):'<div class="empty">الرابط غير صالح.</div>')}
 async function portalFB(){window.__wtdOK=true;pView('<div class="empty">جاري التحميل…</div>');
  try{await tmo(loadFirebase(),25000,'timeout');firebase.initializeApp(FB);const sn=await tmo(firebase.firestore().doc('portal/'+PTOK).get(),20000,'timeout');
-  if(!sn.exists){const me=stuMe();if(me)try{localStorage.removeItem('msh-stu')}catch(x){}return pView('<div class="empty"><h2>'+(me?'تغيّر رمز دخولك':'الرابط غير صالح')+'</h2><p class="mut">'+(me?'اطلب الرمز الجديد من معلمك وادخل مرة ثانية.':'يمكن أن المعلم أوقف هذا الرابط. تواصل معه للحصول على رابط جديد.')+'</p><p><a class="btn" href="'+location.pathname+'" onclick="setTimeout(function(){location.reload()},50)">صفحة الدخول</a></p></div>')}
+  if(!sn.exists){const me=stuMe();if(me)try{localStorage.removeItem('msh-stu')}catch(x){}return pView('<div class="empty"><h2>'+(me?'تغيّر رمز دخولك':'الرابط غير صالح')+'</h2><p class="mut">'+(me?'اطلب الرمز الجديد من معلمك وادخل مرة ثانية.':'ربما أوقف المعلم هذا الرابط. تواصل معه للحصول على رابط جديد.')+'</p><p><a class="btn" href="'+location.pathname+'" onclick="setTimeout(function(){location.reload()},50)">صفحة الدخول</a></p></div>')}
   const d=sn.data();applyBrand(d.title||'حلقات جامع محمد بن سلطان',d.logo||(d.hid==='wtd'?'mathani-wordmark-light.svg':''));pView(portalHTML(d))}catch(e){pView('<div class="empty"><h2>تعذّر التحميل</h2><p class="mut">تأكد من الإنترنت وحدّث الصفحة.</p></div>')}}
 function portalSoon(){if(!isFB()||readOnly||!ready||!S.students.some(x=>x.portal))return;clearTimeout(pT);pT=setTimeout(portalSync,4000)}
 async function portalSync(){if(!isFB()||readOnly)return;phLoad();const list=S.students.filter(x=>x.portal),data=pDataAll(list),jobs=[];
@@ -818,7 +818,7 @@ main.addEventListener('click',async e=>{const t=e.target.closest('[data-onb],[da
 /* ---------- batch 3: trash, merge, fields, quick mode, monthly, notes, toasts ---------- */
 function toTrash(type,name,data){S.trash=(S.trash||[]).filter(x=>Date.now()-x.t<30*864e5);S.trash.unshift({id:uid(),type,name,data,t:Date.now(),by:ME||''});S.trash=S.trash.slice(0,200);saveTr()}
 function trashBox(){const L=(S.trash||[]).filter(x=>Date.now()-x.t<30*864e5);if(!L.length)return '';
- return `<h2>المحذوفات (${L.length})</h2><p class="mut" style="margin:0 0 6px">الطلاب والأسابيع المحذوفة تبقى هنا ٣٠ يوم.</p>`+L.map(x=>`<div class="srow trow"><span><b>${esc(x.name)}</b> <span class="mut">${x.type==='st'?'طالب':'أسبوع'} · حُذف ${hfull(new Date(x.t))} · يبقى ${Math.max(1,30-Math.floor((Date.now()-x.t)/864e5))} يوم</span></span>${readOnly?'<span></span>':`<button class="btn g s" data-trr="${esc(x.id)}">استرجاع</button>`}<span></span></div>`).join('')}
+ return `<h2>المحذوفات (${L.length})</h2><p class="mut" style="margin:0 0 6px">الطلاب والأسابيع المحذوفة تبقى هنا ٣٠ يوماً.</p>`+L.map(x=>`<div class="srow trow"><span><b>${esc(x.name)}</b> <span class="mut">${x.type==='st'?'طالب':'أسبوع'} · حُذف ${hfull(new Date(x.t))} · يبقى ${Math.max(1,30-Math.floor((Date.now()-x.t)/864e5))} يوم</span></span>${readOnly?'<span></span>':`<button class="btn g s" data-trr="${esc(x.id)}">استرجاع</button>`}<span></span></div>`).join('')}
 async function trRestore(id){const x=(S.trash||[]).find(y=>y.id===id);if(!x)return;
  if(x.type==='st'){if(stu(x.data.id)){toast('الطالب موجود');return}S.students.push(x.data);saveSt()}
  else{const t=S.cfg.terms.find(y=>y.id===x.data.term);if(!t){toast('الفصل محذوف');return}const k=ui.term;ui.term=t.id;const id=wid(x.data.n);if(S.all[id]&&Object.keys(S.all[id]).length&&!await ask('الأسبوع '+x.data.n+' فيه بيانات الحين، تستبدلها بالمحذوفة؟','استبدال')){ui.term=k;return}
@@ -860,7 +860,7 @@ function monthsOfTerm(){const seen=[],out=[];for(let n=1;n<=NW();n++)for(let d=0
 function monthStats(y,m){const per={};let sess=0;for(let n=1;n<=NW();n++)active(n).forEach(s=>{const h=hj(dayDate(n,s.day));if(!h||h.y!==y||h.m!==m)return;const r=recOf(n,s.key);if(!Object.keys(r).length)return;sess++;
   for(const sid in r){const st=stu(sid);if(!st||st.arch)continue;const o=per[sid]||(per[sid]={n:0,a:0,ab:0,e:0,l:0});o.n++;const k=r[sid];if(ATT.has(k))o.a++;if(k==='a')o.ab++;if(k==='e')o.e++;if(k==='l')o.l++}});return {per,sess}}
 function openMonthly(){const M=monthsOfTerm(),o=document.createElement('div');o.className='ov';const cur=hj(new Date());
- o.innerHTML=`<div class="dlg"><div class="phead"><h2 style="margin:0">التقرير الشهري</h2><button class="btn g" data-x="close">إغلاق</button></div><p class="mut">اختر الشهر الهجري. التقرير صورة أو PDF ترسلها للإدارة أو الجهة المعلمة.</p><div class="acts">${M.map(x=>`<button class="btn${cur&&cur.y===x.y&&cur.m===x.m?'':' g'}" data-mm="${x.y}-${x.m}">${HM[x.m-1]} ${x.y}</button>`).join('')}</div></div>`;
+ o.innerHTML=`<div class="dlg"><div class="phead"><h2 style="margin:0">التقرير الشهري</h2><button class="btn g" data-x="close">إغلاق</button></div><p class="mut">اختر الشهر الهجري. التقرير صورة أو PDF ترسلها للإدارة أو الجهة المعنية.</p><div class="acts">${M.map(x=>`<button class="btn${cur&&cur.y===x.y&&cur.m===x.m?'':' g'}" data-mm="${x.y}-${x.m}">${HM[x.m-1]} ${x.y}</button>`).join('')}</div></div>`;
  o.addEventListener('click',e=>{const t=e.target;if(t===o||t.dataset.x==='close'){o.remove();return}if(t.dataset.mm){const p=t.dataset.mm.split('-');o.remove();expMonth(+p[0],+p[1])}});document.body.appendChild(o)}
 function expMonth(y,m){const {per,sess}=monthStats(y,m);if(!sess){toast('ما فيه تحضير في هذا الشهر');return}
  const pm=m===1?[y-1,12]:[y,m-1],prev=monthStats(pm[0],pm[1]).per;let N=0,A=0;Object.values(per).forEach(o=>{N+=o.n;A+=o.a});
@@ -915,7 +915,7 @@ function fbExtraBox(){if(ROLE!=='admin')return '';let h='';
 function actBox(){const cut=Date.now()-14*864e5,m={},A=ACC||{};[].concat(A.admins||[],A.sups||[],A.editors||[],A.viewers||[]).forEach(e=>m[e]={n:0,t:0,s:new Set()});
  allLogs().forEach(x=>{if(!x||!x.u||x.t<cut)return;const o=m[x.u]||(m[x.u]={n:0,t:0,s:new Set()});o.n++;o.t=Math.max(o.t,x.t);const p=String(x.x||'').split(' — ');if(p[1])o.s.add(p[1])});
  const L=Object.keys(m).map(e=>Object.assign({e},m[e])).sort((a,b)=>b.n-a.n);
- return '<h2>نشاط المعلمين (آخر ١٤ يوم)</h2><div class="scroll"><table><thead><tr><th class="n">المعلم</th><th>أيام حضّرها</th><th>كل التعديلات</th><th>آخر نشاط</th></tr></thead><tbody>'+
+ return '<h2>نشاط المعلمين (آخر ١٤ يوماً)</h2><div class="scroll"><table><thead><tr><th class="n">المعلم</th><th>أيام حضّرها</th><th>كل التعديلات</th><th>آخر نشاط</th></tr></thead><tbody>'+
   L.map(x=>`<tr><td class="n">${esc(whoN(x.e)||x.e)}</td><td>${x.s.size}</td><td>${x.n}</td><td>${x.t?fmt(new Date(x.t)):'—'}</td></tr>`).join('')+'</tbody></table></div>'}
 let bkTried=false;
 async function cloudBackup(manual){if(!isFB()||ROLE!=='admin')return;const ix=FBS.doc(HP('backups/_index'));let L=[];
@@ -1053,7 +1053,7 @@ function stuBox(st){let h='<h2>حساب الطالب</h2><p class="mut">الطا
  return h+`<div class="stucard"><div><span class="mut">رقم الطالب</span><b class="lat" dir="ltr">${esc(st.num)}</b></div><div><span class="mut">الرمز</span><b class="lat" dir="ltr">${esc(st.pin||'—')}</b></div></div>
  <div class="acts" style="margin-top:8px"><button class="btn g s" data-x="scopy">نسخ بيانات الدخول</button>${w?`<a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="https://wa.me/${w}?text=${encodeURIComponent(stuMsg(st))}" target="_blank" rel="noopener">إرسال لولي الأمر بالواتساب</a>`:''}${readOnly?'':'<button class="btn g s" data-x="spin">رمز جديد</button><button class="btn dg s" data-x="sstop">إيقاف الحساب</button>'}</div>`}
 async function stuMake(st,quiet){if(!st.num){const mx=S.students.reduce((a,x)=>Math.max(a,+x.num||1000),1000);st.num=String(mx+1)}
- st.pin=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);const old=st.portal,tk=await stuTok(st.num,st.pin);st.portal=tk;
+ st.pin=String(10000000+crypto.getRandomValues(new Uint32Array(1))[0]%90000000);const old=st.portal,tk=await stuTok(st.num,st.pin);st.portal=tk;
  if(old&&old!==tk){try{await FBS.doc('portal/'+old).delete()}catch(e){}phLoad();delete PH[old]}if(!quiet){saveSt();log('حساب طالب: '+st.name);clearTimeout(pT);await portalSync()}}
 function openStuCards(){const L=AS(),o=document.createElement('div');o.className='ov';const miss=()=>L.filter(x=>!x.num||!x.portal).length;
  const draw=()=>{let h=`<div class="dlg wide"><div class="phead"><div><h2 style="margin:0">حسابات الطلاب</h2><div class="mut">كل طالب يدخل برقمه ورمزه من «دخول الطالب»</div></div><button class="btn g" data-x="close">إغلاق</button></div>`;
@@ -1463,7 +1463,7 @@ async function onMainClick(e){const t=e.target.closest('button,[data-act]');if(!
   else ds.push(d);w.sched[p.id]=ds.sort((a,b)=>a-b);saveWk(n);log('أيام '+p.name+' للأسبوع '+n+': '+(ds.map(x=>DAYS[x]).join('، ')||'لا شيء'));render();return}
  if(D.pday){const p=prog(D.pday),d=+D.d;p.days=p.days.includes(d)?p.days.filter(x=>x!==d):p.days.concat(d).sort((a,b)=>a-b);saveCfg();log('الأيام الافتراضية لـ'+p.name+': '+(p.days.map(x=>DAYS[x]).join('، ')||'لا شيء'));render();return}
  if(D.pdel){const p=prog(D.pdel);if(await ask('حذف «'+p.name+'»؟ لن يظهر تحضيره في الإحصائيات.','حذف')){S.cfg.programs=S.cfg.programs.filter(x=>x!==p);saveCfg();log('حذف البرنامج '+p.name);render()}return}
- if(D.del){const s=stu(D.del);if(await ask('حذف الطالب «'+s.name+'»؟ يختفي من الإحصائيات، ويبقى في «المحذوفات» ٣٠ يوم تقدر ترجعه منها. للإخفاء فقط استخدم «أرشفة».','حذف')){S.students=S.students.filter(x=>x!==s);saveSt();toTrash('st',s.name,clone(s));log('حذف الطالب '+s.name);render()}return}
+ if(D.del){const s=stu(D.del);if(await ask('حذف الطالب «'+s.name+'»؟ يختفي من الإحصائيات، ويبقى في «المحذوفات» ٣٠ يوماً تقدر ترجعه منها. للإخفاء فقط استخدم «أرشفة».','حذف')){S.students=S.students.filter(x=>x!==s);saveSt();toTrash('st',s.name,clone(s));log('حذف الطالب '+s.name);render()}return}
  if(D.arch){const s=stu(D.arch);s.arch=true;saveSt();log('أرشفة '+s.name);toast('أُرشف '+s.name);render();return}
  if(D.unarch){const s=stu(D.unarch);s.arch=false;delete s.grad;saveSt();log('استرجاع '+s.name+' من الأرشيف');render();return}
  if(D.bup||D.bdn){const i=+(D.bup||D.bdn),j=D.bup?i-1:i+1,B=S.cfg.batches;if(j<0||j>=B.length)return;[B[i],B[j]]=[B[j],B[i]];saveCfg();log('ترتيب الحلقات: '+B.map(b=>b.name).join('، '));render();return}
@@ -1502,7 +1502,7 @@ async function onMainClick(e){const t=e.target.closest('button,[data-act]');if(!
   case 'expstats':expStats();break;
   case 'expterm':expTerm();break;
   case 'xlsx':expXlsx();break;
-  case 'backup':try{localStorage.setItem('msh-lastbk',Date.now())}catch(x){}save('نسخة-تحضير-'+hTitle().replace(/\s+/g,'-')+'-'+ar(iso(new Date()))+'.json',JSON.stringify({cfg:S.cfg,students:S.students,all:S.all,bonus:S.bonus,cases:S.cases||{}},null,1));render();break}
+  case 'backup':try{localStorage.setItem('msh-lastbk',Date.now())}catch(x){}save('نسخة-تحضير-'+hTitle().replace(/\s+/g,'-')+'-'+ar(iso(new Date()))+'.json',JSON.stringify({cfg:S.cfg,students:S.students,all:S.all,bonus:S.bonus,cases:S.cases||{},plans:S.plans||{}},null,1));render();break}
 }
 main.addEventListener('submit',e=>{const _b=snap();onMainSubmit(e);pushUndo(_b)});
 function onMainSubmit(e){e.preventDefault();if(readOnly)return;

@@ -588,6 +588,16 @@ s=s.replace("--mut:#66665c","--mut:#4d4e45")
 assert 'Lalezar' not in s and 'family=IBM+Plex+Sans+Arabic' in s and 'family=Aref+Ruqaa' in s
 # إصلاح «الالأولى»: حذف كلمة «حلقة» مع «ال» التعريف إن وُجدت
 R("batchName(r.s.b).replace('حلقة ','')","batchName(r.s.b).replace(/^(ال)?حلقة /,'')")
+# تدقيق: النسخة الاحتياطية المحلية كانت تنسى خطط الحفظ
+R("JSON.stringify({cfg:S.cfg,students:S.students,all:S.all,bonus:S.bonus,cases:S.cases||{}},null,1)","JSON.stringify({cfg:S.cfg,students:S.students,all:S.all,bonus:S.bonus,cases:S.cases||{},plans:S.plans||{}},null,1)")
+# تدقيق: رمز دخول الطالب ٨ أرقام بدل ٦ (يصعّب التخمين المباشر على بوابة الطالب)
+R("st.pin=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000)","st.pin=String(10000000+crypto.getRandomValues(new Uint32Array(1))[0]%90000000)")
+# تدقيق إملائي ونحوي بسيط
+R("المحذوفة تبقى هنا ٣٠ يوم.","المحذوفة تبقى هنا ٣٠ يوماً.")
+R("«المحذوفات» ٣٠ يوم تقدر ترجعه منها","«المحذوفات» ٣٠ يوماً تقدر ترجعه منها")
+R("نشاط المعلمين (آخر ١٤ يوم)","نشاط المعلمين (آخر ١٤ يوماً)")
+R("ترسلها للإدارة أو الجهة المعلمة.","ترسلها للإدارة أو الجهة المعنية.")
+R("يمكن أن المعلم أوقف هذا الرابط.","ربما أوقف المعلم هذا الرابط.")
 # اتجاه الأرقام: عزل التواريخ والعدّادات (LTR) في عناصر الواجهة فقط (لا النصوص المصدَّرة)
 import re as _re
 _fm=r"fmt\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)"
