@@ -12,13 +12,13 @@
 <meta name="apple-mobile-web-app-title" content="مثاني">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Aref+Ruqaa:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script>try{var t=localStorage.getItem('msh-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <style>
 /* VOICE: لوحة تحضير عملية ودودة لحلقة شبابية، سريعة في اليد
    IDEA: كشف الحضور الورقي للمعلّم، بأزرار ملوّنة بدل العلامات
    PICTURE: قائمة الطلاب نفسها بأزرار الحالة، في أعلى الصفحة
-   COLOUR and TYPE: ألوان مثاني: أخضر داكن وذهبي على كريمي؛ Aref Ruqaa للعناوين وIBM Plex Arabic للنص
+   COLOUR and TYPE: ألوان مثاني: أخضر داكن وذهبي على كريمي؛ Aref Ruqaa للعناوين وللنص
    LAYOUT: شريط علوي فحمي، أسابيع ثم جلسات ثم الحلقات؛ عمود واحد على الجوال */
 :root{color-scheme:light;
 --bg:#F4EFE4;--ink:#1E2723;--mut:#66665c;
@@ -28,17 +28,17 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0B1A16;--ink:#F4EFE4;--mut:#B3AD9C;--line:#2A3C35;--card:#13271F;--sel:#D9B26A;--selink:#0F3D33}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#0B1A16;--ink:#F4EFE4;--mut:#B3AD9C;--line:#2A3C35;--card:#13271F;--sel:#D9B26A;--selink:#0F3D33}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:hidden;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Aref Ruqaa",Tahoma,sans-serif;overflow-x:hidden;overflow-x:clip}
 button,input,select,textarea{font-family:inherit;font-size:16px;color:inherit}
 .top{background:var(--dk);color:#fff;padding:10px max(4vw,14px);display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
-.brand{display:flex;align-items:center;gap:10px;font:30px/1 "Aref Ruqaa","IBM Plex Sans Arabic",sans-serif;color:#fff}
+.brand{display:flex;align-items:center;gap:10px;font:30px/1 "Aref Ruqaa",sans-serif;color:#fff}
 .brand img{height:48px;width:auto}
 nav{display:flex;gap:4px;margin-inline-start:auto;overflow-x:auto}
 nav a{color:#fff;text-decoration:none;padding:10px 14px;border-radius:10px;font-weight:500;white-space:nowrap}
 nav a.on{background:var(--ye);color:var(--dk)}
 nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--te);outline-offset:2px}
 main{max-width:1100px;margin:0 auto;padding:18px max(4vw,14px) 70px}
-h1,h2{font-family:Lalezar,"IBM Plex Sans Arabic",sans-serif;font-weight:400;line-height:1.1;margin:0}
+h1,h2{font-family:"Aref Ruqaa",sans-serif;font-weight:400;line-height:1.1;margin:0}
 h1{font-size:clamp(30px,5vw,44px)}h2{font-size:26px;margin:28px 0 10px}
 .mut{color:var(--mut);font-size:14px}
 .note{background:var(--card);border-inline-start:4px solid var(--ye);padding:10px 14px;border-radius:8px;margin:10px 0;font-size:15px}
@@ -217,8 +217,8 @@ button.jz{cursor:pointer}.jz.on{border-color:var(--dk);box-shadow:inset 0 0 0 2p
 .stuin{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;justify-content:center}
 .stucard{display:flex;gap:12px;flex-wrap:wrap}.stucard>div{background:var(--card);border-radius:12px;padding:10px 16px;display:grid}.stucard b{font-size:24px;letter-spacing:2px}
 .hwn{display:grid;gap:4px;border-inline-start:4px solid var(--te)}
-.brand{flex-direction:column;align-items:flex-start!important;gap:2px!important}.brand .wm{height:46px;width:auto}.brand .bsub{font:500 12.5px/1.2 "IBM Plex Sans Arabic",sans-serif;color:#E9DCC0;opacity:.95}
-h1,.qname{font-family:"Aref Ruqaa","IBM Plex Sans Arabic",serif!important;font-weight:700}
+.brand{flex-direction:column;align-items:flex-start!important;gap:2px!important}.brand .wm{height:46px;width:auto}.brand .bsub{font:500 12.5px/1.2 "Aref Ruqaa",sans-serif;color:#E9DCC0;opacity:.95}
+h1,.qname{font-family:"Aref Ruqaa",serif!important;font-weight:700}
 .alogo{height:170px!important}
 .wird{background:var(--card);border:1px solid var(--line);border-inline-start:4px solid var(--te);border-radius:12px;padding:8px 12px;margin:8px 0;display:grid;gap:3px}.wird.th{border-inline-start-color:var(--ye)}
 .pgrid{display:grid;grid-template-columns:90px 90px minmax(0,1fr);gap:8px;margin-top:6px}.pgrid label{display:grid;gap:3px;font-size:13px}
@@ -1545,8 +1545,8 @@ async function getLogo(){if(logoImg)return logoImg;const lu=S.cfg.logo||(HIDN()=
 function fit(ctx,s,w){s=ar(String(s));if(ctx.measureText(s).width<=w)return s;while(s.length>1&&ctx.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…'}
 function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 async function drawReport({title,sub,summary,cols,rows,grid}){
- const F='"IBM Plex Sans Arabic",Tahoma,sans-serif';
- try{await Promise.all([document.fonts.load('700 30px "IBM Plex Sans Arabic"'),document.fonts.load('400 30px "IBM Plex Sans Arabic"'),document.fonts.load('52px Lalezar')])}catch(e){}
+ const F='"Aref Ruqaa",Tahoma,sans-serif';
+ try{await Promise.all([document.fonts.load('700 30px "Aref Ruqaa"'),document.fonts.load('400 30px "Aref Ruqaa"'),document.fonts.load('700 52px "Aref Ruqaa"')])}catch(e){}
  const W=1080,pad=48,HH=210,RH=52,GH=54,TH=cols.some(c=>String(c.t).includes('\n'))?70:50;
  const c0=document.createElement('canvas').getContext('2d');c0.font='700 20px '+F;let sy=0;
  if(summary){let x=W-pad,lines=1;summary.forEach(s=>{const w=c0.measureText(s.t).width+(s.hex?50:30);if(x-w<pad){lines++;x=W-pad}x-=w+8});sy=lines*48+12}

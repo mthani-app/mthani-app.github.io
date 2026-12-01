@@ -546,5 +546,12 @@ h1,.qname{font-family:"Aref Ruqaa","IBM Plex Sans Arabic",serif!important;font-w
 .btn{--btnbg:var(--sel)}
 </style>""",1)
 R3("async function flush(path){","function flushAll(){Object.keys(Q).forEach(p=>{const q=Q[p];if(q&&q.dirty){clearTimeout(q.t);flush(p)}})}\nwindow.addEventListener('pagehide',()=>{try{flushAll()}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{flushAll()}catch(e){}});\nasync function flush(path){")
+# الخط: رقعة (Aref Ruqaa) لكل الموقع، مطابق لخط الشعار
+s=s.replace("family=IBM+Plex+Sans+Arabic:wght@400;500;700&","")
+s=s.replace("document.fonts.load('52px Lalezar')","document.fonts.load('700 52px \"Aref Ruqaa\"')")
+s=s.replace('"Aref Ruqaa","IBM Plex Sans Arabic"','"Aref Ruqaa"').replace('"IBM Plex Sans Arabic"','"Aref Ruqaa"')
+s=s.replace("وIBM Plex Arabic للنص","وللنص")
+s=s.replace('Lalezar,"Aref Ruqaa"','"Aref Ruqaa"')
+assert 'IBM Plex' not in s and 'Lalezar' not in s
 open(DST,'w',encoding='utf-8').write(s)
 print('part3 ok',len(s))
