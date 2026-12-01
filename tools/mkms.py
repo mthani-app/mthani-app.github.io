@@ -2,7 +2,16 @@
 import re,json,sys
 SRC='/home/claude/wtd-halaqa.github.io/index.html'
 DST=sys.argv[1] if len(sys.argv)>1 else '/home/claude/msultan/index.html'
-FBCFG=open('/home/claude/msultan_fb.json').read().strip() if __import__('os').path.exists('/home/claude/msultan_fb.json') else 'null'
+import os
+# إعدادات Firebase: جذر المستودع. إذا كانت مفقودة نوقف، لا نبني بمفتاح وهمي.
+# للاختبار فقط: MKMS_ALLOW_TEST_CONFIG=1 يسمح ببناء نسخة بدون إعدادات.
+FB_PATH=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','msultan_fb.json')
+if os.path.exists(FB_PATH):
+    FBCFG=open(FB_PATH,encoding='utf-8').read().strip()
+elif os.environ.get('MKMS_ALLOW_TEST_CONFIG')=='1':
+    FBCFG='null'
+else:
+    raise SystemExit('msultan_fb.json غير موجود في جذر المستودع. أوقفت البناء. للاختبار فقط: MKMS_ALLOW_TEST_CONFIG=1')
 s=open(SRC,encoding='utf-8').read()
 Q=open('/home/claude/quran_meta.json',encoding='utf-8').read()
 TITLE='حلقات جامع محمد بن سلطان'
