@@ -218,6 +218,7 @@ button.jz{cursor:pointer}.jz.on{border-color:var(--dk);box-shadow:inset 0 0 0 2p
 .brand{font-size:26px}@media(max-width:640px){.brand{font-size:clamp(17px,5.2vw,22px)}}
 """
 R("</style>",CSS+"</style>")
+
 open(DST,'w',encoding='utf-8').write(s)
 print('built',DST,len(s))
 
@@ -585,5 +586,13 @@ s=s.replace("Lalezar,","\"Aref Ruqaa\",")
 s=s.replace("وللنص","وIBM Plex Sans Arabic للنص")
 s=s.replace("--mut:#66665c","--mut:#4d4e45")
 assert 'Lalezar' not in s and 'family=IBM+Plex+Sans+Arabic' in s and 'family=Aref+Ruqaa' in s
+# اتجاه الأرقام: عزل التواريخ والعدّادات (LTR) في عناصر الواجهة فقط (لا النصوص المصدَّرة)
+import re as _re
+_fm=r"fmt\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)"
+s=_re.sub(r"\$\{"+_fm+r"\}",lambda m:"${bdi(fmt("+m.group(1)+"))}",s)
+s=_re.sub(r"\$\{esc\("+_fm+r"\)\}",lambda m:"${esc(bdi(fmt("+m.group(1)+")))}",s)
+R("const num=v=>'\\u2066'+v+'\\u2069'","const num=v=>'\\u2066'+v+'\\u2069';const bdi=v=>'\\u2066'+v+'\\u2069'")
+R("${isHol(i)?'إجازة':fmt(a)+' – '+fmt(b)}","${isHol(i)?'إجازة':bdi(fmt(a)+' – '+fmt(b))}")
+R("${s.cx?'إجازة':d+'/'+act.length}","${s.cx?'إجازة':bdi(d+'/'+act.length)}")
 open(DST,'w',encoding='utf-8').write(s)
 print('part3 ok',len(s))

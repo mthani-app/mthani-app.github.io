@@ -274,7 +274,7 @@ const addD=(d,k)=>{const x=new Date(d);x.setDate(x.getDate()+k);return x};
 const today0=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
 
 const sgn=p=>'\u2066'+(p>0?'+':'')+p+'\u2069';
-const num=v=>'\u2066'+v+'\u2069';
+const num=v=>'\u2066'+v+'\u2069';const bdi=v=>'\u2066'+v+'\u2069';
 
 const DEF={points:{sh:0,p:5,l:3,e:0,m:0,a:-5,ty:0,tn:0,g5:5,g4:4,g3:3,g2:1,g1:0,r5:3,r4:2,r3:1,r2:0,r1:0},alerts:{streak:3,pct:70,exc:4},
  terms:[{id:'t1',name:'الفصل الحالي',start:iso(sunday(new Date())),weeks:1}],cur:'t1',
@@ -430,7 +430,7 @@ function vTake(){
   ui.sess=(td||ss.find(s=>!s.cx&&done(n,s.key)<act.length)||ss[0]||{}).key||null}
  let h=announceBox()+onbBox()+missBox()+termSel()+alertsBox(false)+'<div class="strip">';
  for(let i=1;i<=W;i++){const a=dayDate(i,0),b=dayDate(i,6);
-  h+=`<button class="chip${i===n?' on':''}" data-week="${i}">الأسبوع ${i}<small>${isHol(i)?'إجازة':fmt(a)+' – '+fmt(b)}${!isHol(i)&&weekComplete(i)?' ✓':''}</small></button>`}
+  h+=`<button class="chip${i===n?' on':''}" data-week="${i}">الأسبوع ${i}<small>${isHol(i)?'إجازة':bdi(fmt(a)+' – '+fmt(b))}${!isHol(i)&&weekComplete(i)?' ✓':''}</small></button>`}
  if(!readOnly)h+=`<button class="chip add edit" data-act="addweek">+ أسبوع ${W+1}</button>`;
  h+='</div>';
  if(!readOnly&&n===W&&W>1&&canDelWeek(W))h+=`<div class="wdel"><button class="btn dg s" data-act="delweek">حذف الأسبوع ${W}</button></div>`;
@@ -440,7 +440,7 @@ function vTake(){
  h+='<div class="strip">';
  if(!ss.length)h+='<div class="mut">لا توجد برامج في هذا الأسبوع.</div>';
  ss.forEach(s=>{const d=done(n,s.key),t=act.length||1;
-  h+=`<button class="chip sess${s.key===ui.sess?' on':''}" data-sess="${esc(s.key)}"><span class="${s.cx?'cx':''}">${esc(s.pname)}</span><small>${s.gen?'':DAYS[s.day]+' '}${fmt(dayDate(n,s.day))} · ${s.cx?'إجازة':d+'/'+act.length}</small><div class="bar"><i style="width:${s.cx?0:Math.round(d/t*100)}%"></i></div></button>`});
+  h+=`<button class="chip sess${s.key===ui.sess?' on':''}" data-sess="${esc(s.key)}"><span class="${s.cx?'cx':''}">${esc(s.pname)}</span><small>${s.gen?'':DAYS[s.day]+' '}${bdi(fmt(dayDate(n,s.day)))} · ${s.cx?'إجازة':bdi(d+'/'+act.length)}</small><div class="bar"><i style="width:${s.cx?0:Math.round(d/t*100)}%"></i></div></button>`});
  h+='</div>';
  if(!readOnly){h+='<details class="edit"><summary>تعديل أيام البرامج لهذا الأسبوع</summary>';
   S.cfg.programs.forEach(p=>{const ds=daysFor(n,p);h+=`<div class="prow"><b>${esc(p.name)}</b><div class="days">${DAYS.map((d,i)=>`<button data-wday="${esc(p.id)}" data-d="${i}" class="${ds.includes(i)?'on':''}">${d}</button>`).join('')}</div></div>`});
@@ -448,11 +448,11 @@ function vTake(){
  const s=ss.find(x=>x.key===ui.sess);
  if(!act.length)return h+'<div class="empty">لا يوجد طلاب بعد. أضفهم من صفحة <a href="#students">الطلاب</a>.</div>';
  if(!s)return h;
- if(s.cx)return h+`<section class="panel"><h1 class="cx">${s.gen?'':esc(s.pname)+' · '}${DAYS[s.day]} ${fmt(dayDate(n,s.day))}</h1><p>هذا اليوم إجازة ولا يُحسب في الإحصائيات.</p>${readOnly?'':'<button class="btn edit" data-act="cancelsess">استرجاع اليوم</button> <button class="btn g edit" data-act="holiday">إلغاء الأسبوع كامل</button>'}</section>`;
+ if(s.cx)return h+`<section class="panel"><h1 class="cx">${s.gen?'':esc(s.pname)+' · '}${DAYS[s.day]} ${bdi(fmt(dayDate(n,s.day)))}</h1><p>هذا اليوم إجازة ولا يُحسب في الإحصائيات.</p>${readOnly?'':'<button class="btn edit" data-act="cancelsess">استرجاع اليوم</button> <button class="btn g edit" data-act="holiday">إلغاء الأسبوع كامل</button>'}</section>`;
  const r=recOf(n,s.key),tz=tasOf(n,s.key);
  const cnt={};let tot=0,ty=0,tn=0;ST.forEach(x=>cnt[x.k]=0);
  act.forEach(st=>{const k=r[st.id];if(k&&cnt[k]!==undefined){cnt[k]++;tot+=ptsOf(k,s.pid)}if(s.tasmee&&ATT.has(k)){if(tz[st.id]==='y')ty++;if(tz[st.id]==='n')tn++;tot+=tasPts(tz[st.id])}if(ATT.has(k))tot+=hzPts(hzOf(n,s.key)[st.id]||{})});
- h+=`<section class="panel"><div class="phead"><div><h1>${s.gen?'':esc(s.pname)+' · '}${DAYS[s.day]} ${fmt(dayDate(n,s.day))}</h1><div class="mut">الأسبوع ${n} · سُجّل ${done(n,s.key)} من ${act.length}</div>${snoteHTML(n,s)}</div>
+ h+=`<section class="panel"><div class="phead"><div><h1>${s.gen?'':esc(s.pname)+' · '}${DAYS[s.day]} ${bdi(fmt(dayDate(n,s.day)))}</h1><div class="mut">الأسبوع ${n} · سُجّل ${done(n,s.key)} من ${act.length}</div>${snoteHTML(n,s)}</div>
  <div class="acts">${readOnly?'':'<button class="btn edit" data-act="fillall">الكل حاضر</button><button class="btn edit" data-quick="1">تحضير سريع</button>'}<button class="btn g" data-act="expsess">صورة / بي دي إف</button>${Object.values(r).includes('a')?'<button class="btn g" data-act="absmsgs">رسائل الغياب</button>':''}<button class="btn g s" data-act="expweek">تقرير الأسبوع</button><button class="btn g s" data-pmsgs="1">رسائل أولياء الأمور</button><button class="btn g s" data-act="blank">كشف للطباعة</button>${readOnly?'':'<button class="btn g s edit" data-act="cancelsess">إلغاء اليوم</button><button class="btn g s edit" data-act="holiday">إلغاء الأسبوع</button><button class="btn dg s edit" data-act="clearsess">مسح التحضير</button>'}</div></div>
  <div class="sum">${ST.map(x=>`<span class="pill" style="--c:${x.hex}"><span class="dot"></span>${x.l}: ${cnt[x.k]}</span>`).join('')}${s.tasmee?TAS.map(x=>`<span class="pill" style="--c:${x.hex}"><span class="dot"></span>${x.l}: ${x.k==='y'?ty:tn}</span>`).join(''):''}<span class="pill">مجموع النقاط: ${tot}</span></div>
  <div class="srch"><input type="text" id="q" placeholder="ابحث عن طالب…" value="${esc(ui.q)}" autocomplete="off" aria-label="بحث"></div>`;
@@ -757,7 +757,7 @@ function missBox(){if(readOnly||!AS().length||TERM().id!==S.cfg.cur)return '';co
  if(!out.length)return '';const td=out.filter(x=>x.today),past=out.filter(x=>!x.today);
  let h='<div class="note miss">';
  if(td.length)h+=`<div>تحضير اليوم ما تسجّل للحين: ${td.map(x=>`<button class="lnk" data-gos="${x.n}|${esc(x.s.key)}"><b>${esc(x.s.pname)}</b></button>`).join('، ')}</div>`;
- if(past.length)h+=`<div>أيام فاتت بدون تحضير: ${past.map(x=>`<button class="lnk" data-gos="${x.n}|${esc(x.s.key)}">${x.s.gen?'':esc(x.s.pname)+' '}${DAYS[x.s.day]} ${fmt(x.d)}</button>`).join('، ')}</div>`;
+ if(past.length)h+=`<div>أيام فاتت بدون تحضير: ${past.map(x=>`<button class="lnk" data-gos="${x.n}|${esc(x.s.key)}">${x.s.gen?'':esc(x.s.pname)+' '}${DAYS[x.s.day]} ${bdi(fmt(x.d))}</button>`).join('، ')}</div>`;
  return h+'</div>'}
 function contactBtns(){const w=waNum(PINFO.wa||''),e=(PINFO.email||'').trim();if(!w&&!e)return '';
  return `<div class="acts">${w?`<a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="https://wa.me/${w}?text=${encodeURIComponent('السلام عليكم، أنا من '+hTitle()+':\n')}" target="_blank" rel="noopener">واتساب صاحب المنصة</a>`:''}${e?`<a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="mailto:${esc(e)}?subject=${encodeURIComponent('تحضير '+hTitle())}">إيميل صاحب المنصة</a>`:''}</div>`}
@@ -990,7 +990,7 @@ function openHz(sid){const n=ui.week,s=sessions(n).find(x=>x.key===ui.sess),st=s
  if(PA&&!okR(h.r)&&PA.prev.length){const RR=[];PA.prev.forEach(x=>segTxt(x).forEach(r=>RR.push(r.rng)));h.r=RR[0];if(RR.length>1)r2=RR.slice(1)}
  let nr=h.n;if(!okR(nr)){const hw=hzHwBefore(sid,n,s);if(hw&&okR(hw.n))nr=hw.n.slice();else{const nx=hzNext(sid);if(nx)nr=[nx[0],nx[1],nx[0],nx[1]]}}
  const L=hzLast(sid),o=document.createElement('div');o.className='ov';let G={n:h.ng||'',r:h.rg||''};
- o.innerHTML=`<div class="dlg hzd"><div class="phead"><div><h2 style="margin:0">${esc(st.name)}</h2><div class="mut">${s.gen?'':esc(s.pname)+' · '}${DAYS[s.day]} ${fmt(dayDate(n,s.day))}${L?' · آخر حفظ: '+esc(rngTxt(L.h.n)):''}</div></div><button class="btn g" data-x="close">إغلاق</button></div>
+ o.innerHTML=`<div class="dlg hzd"><div class="phead"><div><h2 style="margin:0">${esc(st.name)}</h2><div class="mut">${s.gen?'':esc(s.pname)+' · '}${DAYS[s.day]} ${bdi(fmt(dayDate(n,s.day)))}${L?' · آخر حفظ: '+esc(rngTxt(L.h.n)):''}</div></div><button class="btn g" data-x="close">إغلاق</button></div>
  ${PA?segHTML(PA.seg,'ورد الخطة اليوم')+thHTML(PA.prev,PA.N):''}${hzRangeHTML('n',nr,'الحفظ الجديد')}<div class="mut" id="n2i">${n2?'ويشمل أيضاً: '+esc(n2.map(rngTxt).join(' + ')):''}</div>${gradeHTML('n',G.n,h.ne,h.nt||0)}<hr>${hzRangeHTML('r',h.r,'المراجعة')}<div class="mut">${r2?'ويشمل أيضاً: '+esc(r2.map(rngTxt).join(' + ')):''}</div>${gradeHTML('r',G.r,h.re,null)}<hr>${hwBlock(h,nr,PA)}
  <div class="acts" style="margin-top:12px"><button class="btn" data-x="save">حفظ</button>${hzOf(n,s.key)[sid]?'<button class="btn dg" data-x="del">مسح السجل</button>':''}</div></div>`;
  const num=id=>{const v=parseInt(toL(($('#'+id)||{}).value||''),10);return isNaN(v)?null:v};
@@ -1017,7 +1017,7 @@ function juzGrid(jz,pre,edit){return `<div class="jzg">${jz.map((v,i)=>{const pr
 function hzProfile(st){const S0=hzSum(st),E=hzEntries(st.id),L=E.slice(-12).reverse();let gs=0,gn=0,er=0,np=0;E.forEach(e=>{if(e.h.ng){gs+=+e.h.ng;gn++}er+=(+e.h.ne||0);np+=rngPages(e.h.n)});
  let h=`<h2>الحفظ والمراجعة</h2><div class="kpis"><div class="kpi"><b>${pgT(S0.juz)}</b>جزء محفوظ</div><div class="kpi"><b>${pgT(S0.pg)}</b>وجه</div><div class="kpi"><b>${pgT(np)}</b>وجه حفظه عندنا</div><div class="kpi"><b>${gn?GRM[String(Math.round(gs/gn))].l:'—'}</b>متوسط التقييم</div></div>`;
  h+=`<p class="mut" style="margin:8px 0 4px">الأجزاء: كل مربع جزء، ولونه حسب المحفوظ منه.${readOnly?'':' اضغط على الجزء اللي كان حافظه قبل ما ينضم للحلقة.'}</p>${juzGrid(S0.jz,st.pre,!readOnly)}`;
- if(L.length)h+='<div class="scroll"><table><thead><tr><th>التاريخ</th><th class="n">الحفظ</th><th>التقييم</th><th>أخطاء</th><th class="n">المراجعة</th></tr></thead><tbody>'+L.map(e=>`<tr><td>${fmt(e.d)}</td><td class="n">${esc(hzTxt(e.h,'n'))||'—'}</td><td>${e.h.ng?GRM[e.h.ng].l:'—'}</td><td>${ar((+e.h.ne||0)+(+e.h.re||0))}</td><td class="n">${esc(hzTxt(e.h,'r'))||'—'}${e.h.rg?' · '+GRM[e.h.rg].l:''}</td></tr>`).join('')+'</tbody></table></div>';
+ if(L.length)h+='<div class="scroll"><table><thead><tr><th>التاريخ</th><th class="n">الحفظ</th><th>التقييم</th><th>أخطاء</th><th class="n">المراجعة</th></tr></thead><tbody>'+L.map(e=>`<tr><td>${bdi(fmt(e.d))}</td><td class="n">${esc(hzTxt(e.h,'n'))||'—'}</td><td>${e.h.ng?GRM[e.h.ng].l:'—'}</td><td>${ar((+e.h.ne||0)+(+e.h.re||0))}</td><td class="n">${esc(hzTxt(e.h,'r'))||'—'}${e.h.rg?' · '+GRM[e.h.rg].l:''}</td></tr>`).join('')+'</tbody></table></div>';
  else h+='<p class="mut">ما سُجّل حفظ للحين.</p>';
  return h+'<div class="acts" style="margin-top:8px"><button class="btn g s" data-x="hzrep">تقرير الحفظ (صورة / PDF)</button></div>'}
 function expHz(st){const S0=hzSum(st),E=hzEntries(st.id);if(!E.length&&!S0.ay){toast('ما فيه حفظ مسجّل');return}
@@ -1125,17 +1125,17 @@ function planSegs(st,extra){const pl=plOf(st.id);if(!pl||!pl.start)return [];con
 function planAt(st,date){const segs=planSegs(st,16),k=iso(date),i=segs.findIndex(x=>x.iso===k);if(i<0)return null;const N=tNof(st);return {seg:segs[i],prev:segs.slice(Math.max(0,i-N),i),next:segs[i+1]||null,N}}
 function planNow(st){const segs=planSegs(st,16),t=iso(today0());let i=segs.findIndex(x=>x.iso===t);const today=i>=0?segs[i]:null,nx=segs.find(x=>x.iso>t)||null,N=tNof(st),ti=today?i:segs.findIndex(x=>x===nx);
  return {segs,today,next:nx,N,th:today?segs.slice(Math.max(0,i-N),i):[],thNext:nx&&ti>=0?segs.slice(Math.max(0,ti-N),ti):[]}}
-function segHTML(seg,lab){if(!seg)return '';const R=segTxt(seg);return `<div class="wird"><b>${lab}</b><span class="mut">${esc(fmt(seg.d))}${seg.proj?' (متوقع)':''}</span>${R.map(r=>`<div><b>${esc(r.pg)}</b> · ${esc(r.ay)} <span class="mut">(${ar(r.n)} سطر)</span></div>`).join('')}</div>`}
+function segHTML(seg,lab){if(!seg)return '';const R=segTxt(seg);return `<div class="wird"><b>${lab}</b><span class="mut">${esc(bdi(fmt(seg.d)))}${seg.proj?' (متوقع)':''}</span>${R.map(r=>`<div><b>${esc(r.pg)}</b> · ${esc(r.ay)} <span class="mut">(${ar(r.n)} سطر)</span></div>`).join('')}</div>`}
 function thHTML(list,N){if(!N)return '';if(!list.length)return `<div class="wird th"><b>التثبيت</b> <span class="mut">ما فيه مقاطع سابقة للحين.</span></div>`;
- return `<div class="wird th"><b>التثبيت: آخر ${ar(list.length)} مقاطع</b>${list.map(x=>`<div class="mut">${esc(fmt(x.d))}: ${segTxt(x).map(r=>esc(r.pg+' · '+r.ay)).join(' + ')}</div>`).join('')}</div>`}
+ return `<div class="wird th"><b>التثبيت: آخر ${ar(list.length)} مقاطع</b>${list.map(x=>`<div class="mut">${esc(bdi(fmt(x.d)))}: ${segTxt(x).map(r=>esc(r.pg+' · '+r.ay)).join(' + ')}</div>`).join('')}</div>`}
 const canPlan=()=>isFB()&&(ROLE==='admin'||ROLE==='sup');
 function planBox(st){const pl=plOf(st.id);let h='<h2>خطة الحفظ</h2>';
  if(!pl)return h+(canPlan()?'<p class="mut">ما فيه خطة لهذا الطالب.</p><div class="acts"><button class="btn" data-x="plnew">إنشاء خطة</button></div>':'<p class="mut">ما فيه خطة لهذا الطالب. ينشئها المشرف أو المدير.</p>');
  const P=planNow(st),ps=paused(pl,iso(today0()));
- h+=`<p class="mut" style="margin:0 0 6px">من ${esc(planStartTxt(pl))} · ${pl.dir==='up'?'من الناس صعوداً':'من الفاتحة نزولاً'} · ${pl.mode==='seq'&&(pl.seq||[]).length?'مقدار لكل يوم: '+pl.seq.map(ar).join('، ')+' سطر (ويتكرر)':pl.mode==='tbl'?'جدول مخصص':ar(amtAt(pl,iso(today0())))+' أسطر يومياً'} · يبدأ ${esc(fmt(parse(pl.start)))}${pl.abs?' · الغياب يؤخّر الخطة':''}${ps?' · <b style="color:var(--rd)">موقوفة مؤقتاً</b>':''}</p>`;
+ h+=`<p class="mut" style="margin:0 0 6px">من ${esc(planStartTxt(pl))} · ${pl.dir==='up'?'من الناس صعوداً':'من الفاتحة نزولاً'} · ${pl.mode==='seq'&&(pl.seq||[]).length?'مقدار لكل يوم: '+pl.seq.map(ar).join('، ')+' سطر (ويتكرر)':pl.mode==='tbl'?'جدول مخصص':ar(amtAt(pl,iso(today0())))+' أسطر يومياً'} · يبدأ ${esc(bdi(fmt(parse(pl.start))))}${pl.abs?' · الغياب يؤخّر الخطة':''}${ps?' · <b style="color:var(--rd)">موقوفة مؤقتاً</b>':''}</p>`;
  h+=P.today?segHTML(P.today,'ورد اليوم')+thHTML(P.th,P.N):'<p class="mut">اليوم ما فيه ورد للخطة.</p>';h+=segHTML(P.next,P.next?'ورد يوم '+DAYS[P.next.d.getDay()]:'');
  const up=P.segs.filter(x=>x.iso>=iso(today0())).slice(0,14);
- if(up.length)h+='<details style="margin-top:8px"><summary>جدول الأيام القادمة</summary><div class="scroll"><table><thead><tr><th>اليوم</th><th class="n">الورد</th></tr></thead><tbody>'+up.map(x=>`<tr><td>${DAYS[x.d.getDay()]} ${esc(fmt(x.d))}</td><td class="n">${segTxt(x).map(r=>esc(r.pg+' · '+r.ay)).join('<br>')}</td></tr>`).join('')+'</tbody></table></div></details>';
+ if(up.length)h+='<details style="margin-top:8px"><summary>جدول الأيام القادمة</summary><div class="scroll"><table><thead><tr><th>اليوم</th><th class="n">الورد</th></tr></thead><tbody>'+up.map(x=>`<tr><td>${DAYS[x.d.getDay()]} ${esc(bdi(fmt(x.d)))}</td><td class="n">${segTxt(x).map(r=>esc(r.pg+' · '+r.ay)).join('<br>')}</td></tr>`).join('')+'</tbody></table></div></details>';
  if(canPlan())h+=`<div class="acts" style="margin-top:8px"><button class="btn g s" data-x="pledit">تعديل الخطة</button><button class="btn g s" data-x="plamt">تغيير المقدار من تاريخ</button><button class="btn g s" data-x="plpause">${ps?'استئناف':'إيقاف مؤقت'}</button><button class="btn dg s" data-x="pldel">حذف الخطة</button></div>`;
  return h}
 function savePlan(sid,pl){PCACHE.ver=(PCACHE.ver||0)+1;S.plans=S.plans||{};if(pl){pl.by=ME||'';pl.t=Date.now();S.plans[sid]=pl}else delete S.plans[sid];
@@ -1220,7 +1220,7 @@ function vSettings(){if(isFB()&&ROLE!=='admin')return vSettingsLite();const d=re
  <h2>سجل التعديلات</h2>`;
  const L=allLogs().slice(0,300);
  if(!L.length)h+='<p class="mut">لا توجد تعديلات مسجّلة بعد.</p>';
- else{h+='<details><summary>آخر '+L.length+' تعديل</summary>';L.forEach(x=>{const dt=new Date(x.t);h+=`<div class="lg"><span class="mut">${fmt(dt)} ${pad(dt.getHours())}:${pad(dt.getMinutes())}</span><span>${esc(x.x)} <span class="mut">— ${esc((x.u&&NAMES[x.u])||(x.u&&ACC&&ACC.names&&ACC.names[x.u])||(x.u&&String(x.u).includes('@')?String(x.u).split('@')[0]:'')||(local&&x.u)||(x.u===ME?'أنت':'مستخدم'))}</span></span></div>`});h+='</details>'}
+ else{h+='<details><summary>آخر '+L.length+' تعديل</summary>';L.forEach(x=>{const dt=new Date(x.t);h+=`<div class="lg"><span class="mut">${bdi(fmt(dt))} ${pad(dt.getHours())}:${pad(dt.getMinutes())}</span><span>${esc(x.x)} <span class="mut">— ${esc((x.u&&NAMES[x.u])||(x.u&&ACC&&ACC.names&&ACC.names[x.u])||(x.u&&String(x.u).includes('@')?String(x.u).split('@')[0]:'')||(local&&x.u)||(x.u===ME?'أنت':'مستخدم'))}</span></span></div>`});h+='</details>'}
  return h}
 
 /* ---------- profile ---------- */
@@ -1240,7 +1240,7 @@ function drawProfile(force){const st=stu(ui.prof);if(!st){closeProfile();return}
  <h2>ولي الأمر والملاحظات</h2><div class="form" style="grid-template-columns:minmax(0,1fr)">${(S.cfg.fields||[]).map(fd=>`<label class="af">${esc(fd.name)}<input type="text" data-fld="${esc(fd.id)}" value="${esc((st.f||{})[fd.id]||'')}"${ro}></label>`).join('')}<input type="text" id="pPhone" inputmode="tel" placeholder="جوال ولي الأمر، مثلاً ٠٥٠٠٠٠٠٠٠٠" value="${esc(ar(st.phone||''))}" aria-label="جوال ولي الأمر"${ro}><textarea id="pNote" style="min-height:80px" placeholder="ملاحظات عامة: يحتاج متابعة في الحفظ، ظرف عائلي…" aria-label="ملاحظات عامة"${ro}>${esc(st.note||'')}</textarea></div>
  <div class="acts" style="margin-top:8px">${readOnly?'':'<button class="btn" data-x="saveinfo">حفظ</button>'}<button class="btn g" data-x="msg">رسالة لولي الأمر</button></div><div id="msgBox"></div>${planBox(st)}${hzProfile(st)}${portalBox(st)}${readOnly?'':mergeBox(st)}
  <h2>السجل أسبوعاً بأسبوع</h2>`;
- for(let n=NW();n>=1;n--){h+=`<div class="wk"><b>الأسبوع ${n} <span class="mut">${fmt(dayDate(n,0))} – ${fmt(dayDate(n,6))}</span></b>`;
+ for(let n=NW();n>=1;n--){h+=`<div class="wk"><b>الأسبوع ${n} <span class="mut">${bdi(fmt(dayDate(n,0)))} – ${bdi(fmt(dayDate(n,6)))}</span></b>`;
   if(isHol(n)){h+='<span class="mut">إجازة</span></div>';continue}
   const ss=sessions(n);if(!ss.length)h+='<span class="mut">لا أيام</span>';
   ss.forEach(s=>{const k=recOf(n,s.key)[st.id],x=STM[k],nt=noteOf(n,s.key,st.id),tv=tasOf(n,s.key)[st.id];
@@ -1293,7 +1293,7 @@ function profSubmit0(e){e.preventDefault();if(readOnly)return;const p=Math.round
 function openNote(sid){const st=stu(sid),n=ui.week,key=ui.sess,s=sessions(n).find(x=>x.key===key);if(!st||!s)return;let _b0=snap();
  const bl=S.bonus.filter(b=>b.sid===sid&&b.week===n&&b.key===key&&(b.term||'t1')===TERM().id);
  const o=document.createElement('div');o.className='ov';
- o.innerHTML=`<div class="dlg"><h2 style="margin:0 0 4px">${esc(st.name)}</h2><div class="mut">${s.gen?'':esc(s.pname)+' · '}${DAYS[s.day]} ${fmt(dayDate(n,s.day))}</div>
+ o.innerHTML=`<div class="dlg"><h2 style="margin:0 0 4px">${esc(st.name)}</h2><div class="mut">${s.gen?'':esc(s.pname)+' · '}${DAYS[s.day]} ${bdi(fmt(dayDate(n,s.day)))}</div>
  <div class="lbl">ملاحظة على هذا اليوم</div><textarea id="nNote" style="min-height:80px" placeholder="مثلاً: استأذن بدري، سبب الاعتذار…"></textarea>
  <div class="lbl">نقاط إضافية لهذا اليوم</div><div class="form" style="grid-template-columns:110px minmax(0,1fr)"><input type="text" id="nPts" placeholder="١٠ أو -٣"><input type="text" id="nWhy" placeholder="السبب"></div>
  ${bl.map(b=>`<div class="al"><span class="bon">${sgn(b.pts)}</span><span>${esc(b.reason||'بدون سبب')}</span><button class="xb" data-bx="${esc(b.id)}">حذف</button></div>`).join('')}
