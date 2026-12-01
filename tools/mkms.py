@@ -604,6 +604,11 @@ R("set({role,by:ME,t:Date.now()})","set({role,by:ME,t:Date.now(),exp:Date.now()+
 R("if(iv.exists){INVD=iv.data();return authView('invite')}","if(iv.exists&&!(iv.data().exp&&iv.data().exp<Date.now())){INVD=iv.data();return authView('invite')}")
 R("احذف الرابط إذا ما عاد تحتاجه.","احذف الرابط إذا ما عاد تحتاجه، وينتهي تلقائياً بعد ٧ أيام.")
 R(".lnk{background:none;border:0;padding:0;",".lnk{background:none;border:0;padding:5px 0;margin:-5px 0;")
+# زر تثبيت التطبيق: أيقونة ظاهرة دائماً (تختفي إذا كان الموقع مثبّتاً)، وتعليمات عند عدم توفّر نافذة التثبيت
+R("<button id=\"inst\" hidden>تثبيت كتطبيق</button>","<button id=\"inst\" type=\"button\" onclick=\"instClick()\" aria-label=\"تثبيت التطبيق\" title=\"تثبيت التطبيق\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3v12\"/><path d=\"m7 10 5 5 5-5\"/><path d=\"M5 21h14\"/></svg><span>تثبيت</span></button>")
+R("/* ---------- start ---------- */","/* ---------- start ---------- */\nwindow.instClick=async()=>{const p=window.__dp;if(p){window.__dp=null;try{await p.prompt()}catch(x){}return}const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent);toast(ios?'على آيفون: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»':'من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»')};")
+R("dp=e;const b=$('#inst');b.hidden=false;b.onclick=async()=>{b.hidden=true;try{await dp.prompt()}catch(x){}dp=null}});","window.__dp=e;dp=e;});if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('#inst').hidden=true;")
+R("#inst{background:var(--ye);color:var(--dk);border:0;border-radius:10px;min-height:40px;padding:6px 12px;font-weight:700;cursor:pointer}","#inst{background:var(--ye);color:var(--dk);border:0;border-radius:10px;min-height:40px;min-width:40px;padding:6px 10px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;justify-content:center}#inst[hidden]{display:none}")
 # اتجاه الأرقام: عزل التواريخ والعدّادات (LTR) في عناصر الواجهة فقط (لا النصوص المصدَّرة)
 import re as _re
 _fm=r"fmt\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)"
