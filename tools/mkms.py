@@ -578,12 +578,12 @@ def _fs(m):
     return m.group(1)+str(_FS.get(v,v))+'px'
 s=re.sub(r'(font-size:\s*)([\d.]+)px',_fs,s)
 s=re.sub(r'((?<![-\w.])font:(?:\d{3}\s+|bold\s+)?)([\d.]+)px',_fs,s)
-# الخط: رقعة (Aref Ruqaa) لكل الموقع، مطابق لخط الشعار
-s=s.replace("family=IBM+Plex+Sans+Arabic:wght@400;500;700&","")
+# الخط: رقعة (Aref Ruqaa) للعناوين والشعار فقط. النصوص والأزرار والجداول بـ IBM Plex Sans Arabic لأن الرقعة
+# تطلّع الكلمات فوق وتحت في الجمل الطويلة وتقل وضوحاً في الأحجام الصغيرة.
 s=s.replace("document.fonts.load('52px Lalezar')","document.fonts.load('700 52px \"Aref Ruqaa\"')")
-s=s.replace('"Aref Ruqaa","IBM Plex Sans Arabic"','"Aref Ruqaa"').replace('"IBM Plex Sans Arabic"','"Aref Ruqaa"')
-s=s.replace("وIBM Plex Arabic للنص","وللنص")
-s=s.replace('Lalezar,"Aref Ruqaa"','"Aref Ruqaa"')
-assert 'IBM Plex' not in s and 'Lalezar' not in s
+s=s.replace("Lalezar,","\"Aref Ruqaa\",")
+s=s.replace("وللنص","وIBM Plex Sans Arabic للنص")
+s=s.replace("--mut:#66665c","--mut:#4d4e45")
+assert 'Lalezar' not in s and 'family=IBM+Plex+Sans+Arabic' in s and 'family=Aref+Ruqaa' in s
 open(DST,'w',encoding='utf-8').write(s)
 print('part3 ok',len(s))
