@@ -609,6 +609,8 @@ R("<button id=\"inst\" hidden>تثبيت كتطبيق</button>","<button id=\"in
 R("/* ---------- start ---------- */","/* ---------- start ---------- */\nwindow.instClick=async()=>{const p=window.__dp;if(p){window.__dp=null;try{await p.prompt()}catch(x){}return}const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent);toast(ios?'على آيفون: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»':'من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»')};")
 R("dp=e;const b=$('#inst');b.hidden=false;b.onclick=async()=>{b.hidden=true;try{await dp.prompt()}catch(x){}dp=null}});","window.__dp=e;dp=e;});if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('#inst').hidden=true;")
 R("#inst{background:var(--ye);color:var(--dk);border:0;border-radius:10px;min-height:40px;padding:6px 12px;font-weight:700;cursor:pointer}","#inst{background:var(--ye);color:var(--dk);border:0;border-radius:10px;min-height:40px;min-width:40px;padding:6px 10px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;justify-content:center}#inst[hidden]{display:none}")
+# التقاط حدث التثبيت مبكراً في رأس الصفحة (قبل أي كود آخر)
+R("<head>","<head><script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__dp=e;var b=document.getElementById('inst');if(b)b.hidden=false});window.addEventListener('appinstalled',function(){window.__dp=null;var b=document.getElementById('inst');if(b)b.hidden=true})</script>")
 # اتجاه الأرقام: عزل التواريخ والعدّادات (LTR) في عناصر الواجهة فقط (لا النصوص المصدَّرة)
 import re as _re
 _fm=r"fmt\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)"
