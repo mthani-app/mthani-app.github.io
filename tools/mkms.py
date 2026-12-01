@@ -546,6 +546,38 @@ h1,.qname{font-family:"Aref Ruqaa","IBM Plex Sans Arabic",serif!important;font-w
 .btn{--btnbg:var(--sel)}
 </style>""",1)
 R3("async function flush(path){","function flushAll(){Object.keys(Q).forEach(p=>{const q=Q[p];if(q&&q.dirty){clearTimeout(q.t);flush(p)}})}\nwindow.addEventListener('pagehide',()=>{try{flushAll()}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{flushAll()}catch(e){}});\nasync function flush(path){")
+# مسمى «الجلسة» -> أسماء الأيام
+R("function sessions(n){","const GENP=p=>/^(ال)?جلسة$/.test(String(p.name||'').trim());\nfunction sessions(n){")
+R("pname:p.name,","pname:GENP(p)?DAYS[d]:p.name,gen:GENP(p),")
+R("const sessLabel=(n,s)=>s.pname+' '+DAYS[s.day]+' '","const sessLabel=(n,s)=>(s.gen?'':s.pname+' ')+DAYS[s.day]+' '")
+R("<small>${DAYS[s.day]} ${fmt(dayDate(n,s.day))} ·","<small>${s.gen?'':DAYS[s.day]+' '}${fmt(dayDate(n,s.day))} ·")
+R("${esc(s.pname)} · ${DAYS[s.day]}","${s.gen?'':esc(s.pname)+' · '}${DAYS[s.day]}",0)
+R("l:s.pname+' · '+DAYS[s.day]","l:(s.gen?'':s.pname+' · ')+DAYS[s.day]")
+R("it.push([s.pname,s.day,","it.push([s.gen?'':s.pname,s.day,")
+R("${esc(x.s.pname)} ${DAYS[x.s.day]} ${fmt(x.d)}","${x.s.gen?'':esc(x.s.pname)+' '}${DAYS[x.s.day]} ${fmt(x.d)}")
+R("${esc(s.pname)} ${DAYS[s.day]}: ${s.cx","${s.gen?'':esc(s.pname)+' '}${DAYS[s.day]}: ${s.cx")
+R("'- '+x.s.pname+' يوم '+DAYS[x.s.day]","'- '+(x.s.gen?'':x.s.pname+' ')+'يوم '+DAYS[x.s.day]")
+R("عن '+s.pname+' يوم '+DAYS[s.day]","عن '+(s.gen?'':s.pname+' ')+'يوم '+DAYS[s.day]")
+R("${esc(p)} ${DAYS[dy]||''}","${p?esc(p)+' ':''}${DAYS[dy]||''}")
+R("segHTML(P.next,'ورد الجلسة الجاية')","segHTML(P.next,P.next?'ورد يوم '+DAYS[P.next.d.getDay()]:'')")
+R("box(nx,'ورد الجلسة الجاية')","box(nx,nx?'ورد يوم '+nx.dw:'')")
+for a,b in [("ثم جلسات ثم الحلقات","ثم أيام ثم الحلقات"),("</b>جلسة مسجّلة</div>","</b>يوم مسجّل</div>"),("meet:'جلسة مع الطالب'","meet:'لقاء مع الطالب'"),
+ ("حضّر أول جلسة من","حضّر أول يوم من"),("<div>جلسة اليوم ما تحضّرت للحين:","<div>تحضير اليوم ما تسجّل للحين:"),("جلسات فاتت بدون تحضير:","أيام فاتت بدون تحضير:"),
+ ("ثم الجلسة، واضغط","ثم اليوم، واضغط"),("لجلسة وحدة","ليوم واحد"),("أيام الجلسات","أيام الحضور"),("ملاحظة الجلسة","ملاحظة اليوم"),("ملاحظة جلسة: ","ملاحظة يوم: "),
+ ("+' جلسة'","+' يوم'"),("جلسات حضّرها","أيام حضّرها"),("الواجب للجلسة الجاية","الواجب لليوم الجاي"),("(من جلسة ","(من يوم "),("مقدار لكل جلسة","مقدار لكل يوم"),
+ ("اليوم ما فيه جلسة للخطة","اليوم ما فيه ورد للخطة"),("<span>الجلسة ${ar(i+1)}</span>","<span>اليوم ${ar(i+1)}</span>"),("نفس العدد كل جلسة","نفس العدد كل يوم"),
+ ("عدد مختلف لكل جلسة","عدد مختلف لكل يوم"),("في كل جلسة<","في كل يوم<"),("+ جلسة</button>","+ يوم</button>"),('<p class="mut">الجلسات بالترتيب','<p class="mut">الأيام بالترتيب'),
+ ("أضف جلسة واحدة على الأقل","أضف يوماً واحداً على الأقل"),("لكل جلسة، عدّل","لكل يوم، عدّل"),("٣ جلسات مسجّلة","٣ أيام مسجّلة"),("لا جلسات<","لا أيام<"),
+ ("ملاحظة على هذه الجلسة","ملاحظة على هذا اليوم"),("نقاط إضافية لهذه الجلسة","نقاط إضافية لهذا اليوم"),("غائبون في هذه الجلسة","غائبون في هذا اليوم"),
+ ("لا توجد جلسات في هذا الأسبوع","لا توجد أيام حضور في هذا الأسبوع"),("{t:'الجلسات '+ss.length}","{t:'الأيام '+ss.length}"),("مسح تحضير هذه الجلسة؟","مسح تحضير هذا اليوم؟")]:
+    R(a,b,0)
+# حجم الخط: سلّم واحد أكبر في كل الموقع
+_FS={11:16,12:16,12.5:16,13:16,13.5:16,14:16,14.5:16,15:17,16:18,17:19,18:20,19:21,20:22,24:26,26:28,30:32}
+def _fs(m):
+    v=float(m.group(2));v=int(v) if v==int(v) else v
+    return m.group(1)+str(_FS.get(v,v))+'px'
+s=re.sub(r'(font-size:\s*)([\d.]+)px',_fs,s)
+s=re.sub(r'((?<![-\w.])font:(?:\d{3}\s+|bold\s+)?)([\d.]+)px',_fs,s)
 # الخط: رقعة (Aref Ruqaa) لكل الموقع، مطابق لخط الشعار
 s=s.replace("family=IBM+Plex+Sans+Arabic:wght@400;500;700&","")
 s=s.replace("document.fonts.load('52px Lalezar')","document.fonts.load('700 52px \"Aref Ruqaa\"')")
