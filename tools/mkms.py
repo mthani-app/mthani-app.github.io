@@ -617,6 +617,17 @@ R("dp=e;const b=$('#inst');b.hidden=false;b.onclick=async()=>{b.hidden=true;try{
 R("#inst{background:var(--ye);color:var(--dk);border:0;border-radius:10px;min-height:40px;padding:6px 12px;font-weight:700;cursor:pointer}","#inst{background:var(--ye);color:var(--dk);border:0;border-radius:10px;min-height:40px;min-width:40px;padding:6px 10px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;justify-content:center}#inst[hidden]{display:none}")
 # التقاط حدث التثبيت مبكراً في رأس الصفحة (قبل أي كود آخر)
 R("<head>","<head><script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__dp=e;var b=document.getElementById('inst');if(b)b.hidden=false});window.addEventListener('appinstalled',function(){window.__dp=null;var b=document.getElementById('inst');if(b)b.hidden=true})</script>")
+# ---------- التسجيل اليومي: عدد الآيات من قائمة ----------
+R("""function hzRangeHTML(p,r,lab){r=okR(r)?r:null;""","""const aSel=(id,sn,v)=>`<select id="${id}" data-s="${sn}" aria-label="رقم الآية"><option value="">آية</option>${Array.from({length:QC[sn-1]||1},(_,i)=>`<option value="${ar(i+1)}"${+v===i+1?' selected':''}>${ar(i+1)}</option>`).join('')}</select>`;
+function hzRangeHTML(p,r,lab){r=okR(r)?r:null;""")
+R("""<input type="text" inputmode="numeric" id="${p}a1" value="${r?ar(r[1]):''}" placeholder="آية" aria-label="من آية">""","""${aSel(p+'a1',r?r[0]:1,r?r[1]:'')}""")
+R("""<input type="text" inputmode="numeric" id="${p}a2" value="${r?ar(r[3]):''}" placeholder="آية" aria-label="إلى آية">""","""${aSel(p+'a2',r?r[2]:1,r?r[3]:'')}""")
+R("""const read=p=>{const s1=+$('#'+p+'s1').value""","""const fillA=(id,sn,v)=>{const el=$('#'+id);if(!el)return;sn=+sn||1;if(+el.dataset.s!==sn){el.innerHTML='<option value="">آية</option>'+Array.from({length:QC[sn-1]||1},(_,i)=>`<option value="${ar(i+1)}">${ar(i+1)}</option>`).join('');el.dataset.s=sn}el.value=v==null?'':v;if(el.value!==(v==null?'':v))el.value=''};
+ const read=p=>{const s1=+$('#'+p+'s1').value""")
+R("""$('#'+p+'a1').value=ar(a1);$('#'+p+'s2').value=ss;$('#'+p+'a2').value=ar(sa);info(p)};""","""fillA(p+'a1',s1,ar(a1));$('#'+p+'s2').value=ss;fillA(p+'a2',ss,ar(sa));info(p)};""")
+R("""$('#ws1').value=ss;$('#wa1').value=ar(st0-QOFF[ss-1]+1);$('#ws2').value=es;$('#wa2').value=ar(en-QOFF[es-1]+1);info('w')""","""$('#ws1').value=ss;fillA('wa1',ss,ar(st0-QOFF[ss-1]+1));$('#ws2').value=es;fillA('wa2',es,ar(en-QOFF[es-1]+1));info('w')""")
+R("""document.body.appendChild(o);['n','r','w','v'].forEach(info);""","""document.body.appendChild(o);o.addEventListener('change',e=>{const m=/^([nrwv])s[12]$/.exec(e.target.id||'');if(!m)return;const p=m[1];['1','2'].forEach(k=>{const a=$('#'+p+'a'+k);if(a)fillA(p+'a'+k,$('#'+p+'s'+k).value,a.value)});info(p)});['n','r','w','v'].forEach(info);""")
+
 # اتجاه الأرقام: عزل التواريخ والعدّادات (LTR) في عناصر الواجهة فقط (لا النصوص المصدَّرة)
 import re as _re
 _fm=r"fmt\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)"
