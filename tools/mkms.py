@@ -437,7 +437,7 @@ const canPlan=()=>isFB()&&(ROLE==='admin'||ROLE==='sup');
 function planBox(st){const pl=plOf(st.id);let h='<h2>خطة الحفظ</h2>';
  if(!pl)return h+(canPlan()?'<p class="mut">ما فيه خطة لهذا الطالب.</p><div class="acts"><button class="btn" data-x="plnew">إنشاء خطة</button></div>':'<p class="mut">ما فيه خطة لهذا الطالب. ينشئها المشرف أو المدير.</p>');
  const P=planNow(st),ps=paused(pl,iso(today0()));
- h+=`<p class="mut" style="margin:0 0 6px">من ${esc(planStartTxt(pl))} · ${pl.dir==='up'?'من الناس صعوداً':'من الفاتحة نزولاً'} · ${pl.mode==='seq'&&(pl.seq||[]).length?'مقدار لكل جلسة: '+pl.seq.map(ar).join('، ')+' سطر (ويتكرر)':pl.mode==='tbl'?'جدول مخصص':ar(amtAt(pl,iso(today0())))+' أسطر يومياً'} · يبدأ ${esc(fmt(parse(pl.start)))}${pl.abs?' · الغياب يؤخّر الخطة':''}${ps?' · <b style="color:var(--rd)">موقوفة مؤقتاً</b>':''}</p>`;
+ h+=`<p class="mut" style="margin:0 0 6px">من ${esc(planStartTxt(pl))} · ${pl.dir==='up'?'من الناس صعوداً':'من الفاتحة نزولاً'} · ${pl.mode==='seq'&&(pl.seq||[]).length?'مقدار لكل جلسة: '+pl.seq.map(ar).join('، ')+' سطر (ويتكرر)':pl.mode==='tbl'?'جدول مخصص':amtTxt(amtAt(pl,iso(today0())),pl.unit)+' يومياً'} · يبدأ ${esc(fmt(parse(pl.start)))}${pl.abs?' · الغياب يؤخّر الخطة':''}${ps?' · <b style="color:var(--rd)">موقوفة مؤقتاً</b>':''}</p>`;
  h+=P.today?segHTML(P.today,'ورد اليوم')+thHTML(P.th,P.N):'<p class="mut">اليوم ما فيه جلسة للخطة.</p>';h+=segHTML(P.next,'ورد الجلسة الجاية');
  const up=P.segs.filter(x=>x.iso>=iso(today0())).slice(0,14);
  if(up.length)h+='<details style="margin-top:8px"><summary>جدول الأيام القادمة</summary><div class="scroll"><table><thead><tr><th>اليوم</th><th class="n">الورد</th></tr></thead><tbody>'+up.map(x=>`<tr><td>${DAYS[x.d.getDay()]} ${esc(fmt(x.d))}</td><td class="n">${segTxt(x).map(r=>esc(r.pg+' · '+r.ay)).join('<br>')}</td></tr>`).join('')+'</tbody></table></div></details>';
@@ -445,28 +445,34 @@ function planBox(st){const pl=plOf(st.id);let h='<h2>خطة الحفظ</h2>';
  return h}
 function savePlan(sid,pl){PCACHE.ver=(PCACHE.ver||0)+1;S.plans=S.plans||{};if(pl){pl.by=ME||'';pl.t=Date.now();S.plans[sid]=pl}else delete S.plans[sid];
  const r=db.doc('plans/'+sid);return (pl?r.set(clone(pl)):r.delete()).then(()=>true).catch(e=>{toast(e&&e.code==='permission-denied'?'ما عندك صلاحية تعديل الخطط':'تعذّر الحفظ');return false})}
+const FACES=[[4,'ربع وجه'],[5,'ثلث وجه'],[8,'نصف وجه'],[11,'ثلاثة أرباع وجه'],[15,'وجه'],[23,'وجه ونصف'],[30,'وجهان'],[38,'وجهان ونصف'],[45,'ثلاثة أوجه'],[60,'أربعة أوجه']];
+const amtTxt=(n,u)=>{const f=u==='p'&&FACES.find(x=>x[0]===+n);return f?f[1]:ar(n)+' '+(+n===1?'سطر':'أسطر')};
+const amtOpts=(v,u)=>{v=+v||0;let L=u==='p'?FACES.map(x=>[x[0],x[1]]):Array.from({length:60},(_,i)=>[i+1,ar(i+1)+' '+(i===0?'سطر':'أسطر')]);if(v&&!L.some(x=>x[0]===v))L.push([v,ar(v)+' أسطر']),L.sort((a,b)=>a[0]-b[0]);return L.map(x=>`<option value="${x[0]}"${x[0]===v?' selected':''}>${x[1]}</option>`).join('')};
+const ayOpts=(s,a)=>Array.from({length:QC[s-1]||1},(_,i)=>`<option value="${i+1}"${i+1===+a?' selected':''}>${ar(i+1)}</option>`).join('');
+const tnOpts=v=>{v=v==null||v===''?'':+v;let o='<option value="">الافتراضي</option>';for(let i=0;i<=Math.max(10,v||0);i++)o+=`<option value="${i}"${i===v?' selected':''}>${ar(i)}</option>`;return o};
 function openPlan(st){const pl0=plOf(st.id)||{},pl=clone(pl0),o=document.createElement('div');o.className='ov';let touched=!!pl0.start;
  if(!pl.s){if(pl0.start){const g=planStartG(pl0);if(g>=0){const x=sa(g);pl.s=x[0];pl.a=x[1]}}else{pl.s=pl.dir==='down'?1:114;pl.a=1}}
  let seq=(pl.seq||[]).slice();if(pl.mode==='tbl'){seq=(pl.tbl||[]).map(r=>Math.abs(lineAt(r.p2,r.l2)-lineAt(r.p1,r.l1))+1);pl.mode='seq'}
  const sOpts=()=>QN.map((x,i)=>`<option value="${i+1}"${+pl.s===i+1?' selected':''}>${ar(i+1)}. ${x}</option>`).join('');
- const rowH=(n,i)=>`<div class="tbr" data-i="${i}"><span>الجلسة ${ar(i+1)}</span><input type="text" inputmode="numeric" data-k="n" value="${ar(n||'')}" placeholder="أسطر"><span>سطر</span><button class="xb" data-rm="${i}">✕</button></div>`;
+ const rowH=(n,i)=>`<div class="tbr" data-i="${i}"><span>الجلسة ${ar(i+1)}</span><select data-k="n">${amtOpts(n||pl.n||5,pl.unit)}</select><span></span><button class="xb" data-rm="${i}">✕</button></div>`;
  const draw=()=>{const mode=pl.mode||'fixed';o.innerHTML=`<div class="dlg hzd"><div class="phead"><div><h2 style="margin:0">خطة حفظ: ${esc(st.name)}</h2><div class="mut">الخطة تمشي لحالها على أيام الجلسات، وتتخطى الإجازات والأيام الملغاة. وكل ورد ينتهي عند نهاية آية.</div></div><button class="btn g" data-x="close">إغلاق</button></div>
   <div class="hzr"><b>الاتجاه</b><div class="tseg"><button class="${pl.dir!=='down'?'on':''}" data-dir="up">من الناس صعوداً</button><button class="${pl.dir==='down'?'on':''}" data-dir="down">من الفاتحة نزولاً</button></div></div>
-  <div class="hzr"><b>البداية</b><div class="pgrid" style="grid-template-columns:2fr 1fr"><label>السورة<select id="plS">${sOpts()}</select></label><label>الآية<input type="text" inputmode="numeric" id="plAy" value="${ar(pl.a||1)}"></label></div><div class="mut" id="plI"></div></div>
-  <div class="hzr"><b>مقدار التسميع (بالأسطر)</b><div class="tseg"><button class="${mode!=='seq'?'on':''}" data-mode="fixed">نفس العدد كل جلسة</button><button class="${mode==='seq'?'on':''}" data-mode="seq">عدد مختلف لكل جلسة</button></div>
-   ${mode!=='seq'?`<label class="af" style="margin-top:8px">عدد الأسطر في كل جلسة<input type="text" inputmode="numeric" id="plN" value="${ar(pl.n||5)}"></label>`:`<div id="tbl">${seq.map(rowH).join('')}</div><div class="acts" style="margin-top:6px"><button class="btn g s" data-x="addrow">+ جلسة</button></div><p class="mut">الجلسات بالترتيب، ولما يخلص الجدول يرجع يتكرر من أوله.</p>`}
-   <p class="mut">الأسطر تحدد كمية الورد بس، والورد يوقف عند نهاية الآية الأقرب لهذا العدد.</p></div>
+  <div class="hzr"><b>البداية</b><div class="pgrid" style="grid-template-columns:2fr 1fr"><label>السورة<select id="plS">${sOpts()}</select></label><label>الآية<select id="plAy">${ayOpts(+pl.s||1,pl.a||1)}</select></label></div><div class="mut" id="plI"></div></div>
+  <div class="hzr"><b>مقدار التسميع</b><div class="tseg"><button class="${pl.unit!=='p'?'on':''}" data-unit="l">بالأسطر</button><button class="${pl.unit==='p'?'on':''}" data-unit="p">بالأوجه</button></div><div class="tseg" style="margin-top:8px"><button class="${mode!=='seq'?'on':''}" data-mode="fixed">نفس العدد كل جلسة</button><button class="${mode==='seq'?'on':''}" data-mode="seq">عدد مختلف لكل جلسة</button></div>
+   ${mode!=='seq'?`<label class="af" style="margin-top:8px">المقدار في كل جلسة<select id="plN">${amtOpts(pl.n||5,pl.unit)}</select></label>`:`<div id="tbl">${seq.map(rowH).join('')}</div><div class="acts" style="margin-top:6px"><button class="btn g s" data-x="addrow">+ جلسة</button></div><p class="mut">الجلسات بالترتيب، ولما يخلص الجدول يرجع يتكرر من أوله.</p>`}
+   <p class="mut">الوجه ١٥ سطراً (ربع الوجه ٤ أسطر تقريباً). المقدار يحدد كمية الورد بس، والورد يوقف عند نهاية الآية الأقرب لهذا العدد.</p></div>
   <div class="hzr"><b>تاريخ البدء</b>${hpick('plD',pl.start?parse(pl.start):today0(),'')}</div>
   <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="plA"${pl.abs?' checked':''}> غياب الطالب يؤخّر خطته (الافتراضي: ما تتأخر)</label>
-  <label class="af" style="margin-top:8px">عدد مقاطع التثبيت لهذا الطالب (اتركه فاضي = الافتراضي للحلقة: ${ar(tNof(st,{}))})<input type="text" inputmode="numeric" id="plT" value="${pl.tN!=null&&pl.tN!==''?ar(pl.tN):''}"></label>
+  <label class="af" style="margin-top:8px">عدد مقاطع التثبيت لهذا الطالب (الافتراضي للحلقة: ${ar(tNof(st,{}))})<select id="plT">${tnOpts(pl.tN)}</select></label>
   <div class="aerr" id="plE"></div><div class="acts" style="margin-top:12px"><button class="btn" data-x="save">حفظ الخطة</button></div></div>`;info()};
  const numv=id=>{const v=parseInt(toL(($('#'+id)||{}).value||''),10);return isNaN(v)?null:v};
- const syncSeq=()=>{o.querySelectorAll('.tbr').forEach(r=>{const v=parseInt(toL(r.querySelector('input').value),10);seq[+r.dataset.i]=isNaN(v)?'':v})};
+ const syncSeq=()=>{o.querySelectorAll('.tbr').forEach(r=>{const v=parseInt(toL(r.querySelector('select').value),10);seq[+r.dataset.i]=isNaN(v)?'':v})};
  const info=()=>{const el=$('#plI');if(!el)return;const s=+(($('#plS')||{}).value||0),a=numv('plAy');if(!s)return;if(!a||a<1||a>QC[s-1]){el.textContent='سورة '+QN[s-1]+' آياتها من ١ إلى '+ar(QC[s-1]);return}el.textContent=planStartTxt({s,a})};
  o.addEventListener('input',e=>{if(e.target.id==='plAy'){touched=true;info()}});
- o.addEventListener('change',e=>{if(e.target.id==='plS'){touched=true;$('#plAy').value=ar(1);info()}});
+ o.addEventListener('change',e=>{if(e.target.id==='plS'){touched=true;$('#plAy').innerHTML=ayOpts(+e.target.value,1);info()}if(e.target.id==='plAy'){touched=true;info()}});
  o.addEventListener('click',async e=>{const t=e.target;if(t===o||t.dataset.x==='close'){o.remove();return}
   const keepF=()=>{pl.s=+(($('#plS')||{}).value||pl.s);pl.a=numv('plAy')||pl.a;if($('#plN'))pl.n=numv('plN')||pl.n;pl.abs=$('#plA').checked;pl.tN=$('#plT').value.trim()===''?null:numv('plT');try{pl.start=iso(readH('plD'))}catch(x){}if($('#tbl'))syncSeq()};
+  if(t.dataset.unit){keepF();pl.unit=t.dataset.unit;if(pl.unit==='p'){const near=n=>FACES.reduce((a,x)=>Math.abs(x[0]-n)<Math.abs(a[0]-n)?x:a)[0];pl.n=near(pl.n||5);seq=seq.map(n=>n?near(+n):n)}draw();return}
   if(t.dataset.dir){keepF();pl.dir=t.dataset.dir;if(!touched){pl.s=pl.dir==='down'?1:114;pl.a=1}draw();return}
   if(t.dataset.mode){keepF();pl.mode=t.dataset.mode;if(pl.mode==='seq'&&!seq.length)seq.push(pl.n||5,pl.n||5);draw();return}
   if(t.dataset.x==='addrow'){keepF();seq.push(seq[seq.length-1]||pl.n||5);draw();return}
@@ -480,10 +486,10 @@ function openPlan(st){const pl0=plOf(st.id)||{},pl=clone(pl0),o=document.createE
  draw();document.body.appendChild(o);info()}
 function openPlanAmt(st){const pl=clone(plOf(st.id)||{});if(!pl.start)return;const o=document.createElement('div');o.className='ov';
  o.innerHTML=`<div class="dlg"><div class="phead"><h2 style="margin:0">تغيير المقدار من تاريخ</h2><button class="btn g" data-x="close">إغلاق</button></div><p class="mut">الأيام اللي قبل التاريخ تبقى مثل ما هي.</p>
-  <label class="af">من تاريخ${hpick('paD',today0(),'')}</label><label class="af">عدد الأسطر يومياً<input type="text" inputmode="numeric" id="paN" value="${ar(amtAt(pl,iso(today0())))}"></label>
-  ${(pl.amt||[]).length?'<p class="mut">تغييرات سابقة: '+pl.amt.map(x=>esc(fmt(parse(x.from)))+' ← '+ar(x.n)+' أسطر').join('، ')+'</p>':''}<div class="acts"><button class="btn" data-x="save">حفظ</button></div></div>`;
- o.addEventListener('click',async e=>{const t=e.target;if(t===o||t.dataset.x==='close'){o.remove();return}if(t.dataset.x!=='save')return;const n=parseInt(toL($('#paN').value),10);if(!n||n<1||n>60){toast('عدد الأسطر من ١ إلى ٦٠');return}
-  const f=iso(readH('paD'));if(pl.mode==='tbl'||pl.mode==='seq'){toast('الخطة فيها مقدار مختلف لكل جلسة، عدّل الجدول من «تعديل الخطة»');return}pl.amt=(pl.amt||[]).filter(x=>x.from!==f).concat({from:f,n});if(await savePlan(st.id,pl)){log('تغيير مقدار خطة '+st.name+' إلى '+n+' أسطر من '+f);o.remove();drawProfile(true);render()}});
+  <label class="af">من تاريخ${hpick('paD',today0(),'')}</label><div class="tseg" style="margin-bottom:8px"><button class="${pl.unit!=='p'?'on':''}" data-unit="l">بالأسطر</button><button class="${pl.unit==='p'?'on':''}" data-unit="p">بالأوجه</button></div><label class="af">المقدار يومياً<select id="paN">${amtOpts(amtAt(pl,iso(today0())),pl.unit)}</select></label>
+  ${(pl.amt||[]).length?'<p class="mut">تغييرات سابقة: '+pl.amt.map(x=>esc(fmt(parse(x.from)))+' ← '+amtTxt(x.n,pl.unit)).join('، ')+'</p>':''}<div class="acts"><button class="btn" data-x="save">حفظ</button></div></div>`;
+ o.addEventListener('click',async e=>{const t=e.target;if(t===o||t.dataset.x==='close'){o.remove();return}if(t.dataset.unit){pl.unit=t.dataset.unit;o.querySelectorAll('[data-unit]').forEach(b=>b.classList.toggle('on',b.dataset.unit===pl.unit));$('#paN').innerHTML=amtOpts(parseInt($('#paN').value,10)||5,pl.unit);if(pl.unit==='p'){const v=parseInt($('#paN').value,10);$('#paN').value=String(FACES.reduce((a,x)=>Math.abs(x[0]-v)<Math.abs(a[0]-v)?x:a)[0])}return}if(t.dataset.x!=='save')return;const n=parseInt(toL($('#paN').value),10);if(!n||n<1||n>60){toast('اختر المقدار');return}
+  const f=iso(readH('paD'));if(pl.mode==='tbl'||pl.mode==='seq'){toast('الخطة فيها مقدار مختلف لكل جلسة، عدّل الجدول من «تعديل الخطة»');return}pl.amt=(pl.amt||[]).filter(x=>x.from!==f).concat({from:f,n});if(await savePlan(st.id,pl)){log('تغيير مقدار خطة '+st.name+' إلى '+amtTxt(n,pl.unit)+' من '+f);o.remove();drawProfile(true);render()}});
  document.body.appendChild(o)}
 async function migrateSups(){if(ROLE!=='admin'||!ACC||migrateSups.done)return;migrateSups.done=1;const hal=ACC.hal||{},mv=(ACC.editors||[]).filter(e=>!(hal[e]||[]).length);if(!mv.length)return;
  await accSave(A=>{mv.forEach(e=>{accRm(A,e);A.sups.push(e)})},'تحويل '+mv.length+' إلى صلاحية مشرف')}
