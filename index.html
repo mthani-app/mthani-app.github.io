@@ -1083,7 +1083,21 @@ function runsOf(L){const R=[];L.forEach(i=>{const r=R[R.length-1];if(r&&r.b===i-
 function runInfo(r){const [s1,a1]=sa(TL.G[r.a]),e=lineEnd(r.b),[s2,a2]=sa(e.g);return {p1:TL.P[r.a],l1:TL.LN[r.a],p2:TL.P[r.b],l2:TL.LN[r.b],rng:[s1,a1,s2,a2],midS:TL.W[r.a]>1,midE:e.mid,n:r.b-r.a+1}}
 function runTxt(r){const x=runInfo(r);const pg=x.p1===x.p2?'ص'+ar(x.p1)+' س'+ar(x.l1)+(x.l1===x.l2?'':'–'+ar(x.l2)):'ص'+ar(x.p1)+' س'+ar(x.l1)+' إلى ص'+ar(x.p2)+' س'+ar(x.l2);
  return {pg,ay:rngTxt(x.rng)+(x.midS?' (يبدأ من وسط الآية '+ar(x.rng[1])+')':'')+(x.midE?' (ينتهي في وسط الآية '+ar(x.rng[3])+')':''),rng:x.rng,n:x.n}}
-function segTxt(seg){return runsOf(seg.L).map(runTxt)}
+/* حدود الآيات بالأسطر: AL = سطر بداية الآية، AE = سطر نهايتها */
+const AL=new Int32Array(QT),AE=new Int32Array(QT);
+(()=>{const n=TL.n;for(let i=0;i<n;i++){const a=TL.W[i]===1?TL.G[i]:TL.G[i]+1,b=i+1<n?(TL.W[i+1]===1?TL.G[i+1]-1:TL.G[i+1]):QT-1;for(let g=a;g<=b&&g<QT;g++)AL[g]=i}
+ for(let g=0;g<QT;g++){if(g+1>=QT){AE[g]=n-1;continue}const j=AL[g+1];AE[g]=(TL.W[j]===1&&TL.G[j]===g+1)?j-1:j}})();
+const nextA=(g,up)=>{if(!up)return g+1<QT?g+1:-1;const s=bsr(QOFF,g)+1;if(g===QOFF[s-1]+QC[s-1]-1)return s>1?QOFF[s-2]:-1;return g+1};
+const sqL=(i,up)=>up?ORDUI[i]:i;
+/* مقطع بعدد أسطر k يبدأ من الآية g0 وينتهي عند نهاية آية: إذا السطر الأخير يقطع آية، نرجع لنهاية الآية اللي قبلها أو نكمل الآية، أيهما أقرب لعدد الأسطر */
+function snapSeg(g0,k,up){const T=sqL(AL[g0],up)+k-1;let e=-1,g=g0;while(g>=0&&sqL(AE[g],up)<=T){e=g;g=nextA(g,up)}
+ let end;if(g<0)end=e;else if(e<0)end=g;else if(sqL(AL[g],up)>T)end=e;else{const d1=T-sqL(AE[e],up),d2=sqL(AE[g],up)-T;end=d2<=d1?g:e}
+ return {a:g0,b:end,nx:nextA(end,up)}}
+function ayRuns(A,up){const R=[];let g=A[0];for(;;){const r=R[R.length-1];if(r&&r.g2===g-1)r.g2=g;else R.push({g1:g,g2:g});if(g===A[1])break;g=nextA(g,up);if(g<0)break}
+ return R.map(r=>{const a=AL[r.g1],b=AE[r.g2],[s1,a1]=sa(r.g1),[s2,a2]=sa(r.g2),rng=[s1,a1,s2,a2];
+  const pg=TL.P[a]===TL.P[b]?'ص'+ar(TL.P[a])+' س'+ar(TL.LN[a])+(a===b?'':'–'+ar(TL.LN[b])):'ص'+ar(TL.P[a])+' س'+ar(TL.LN[a])+' إلى ص'+ar(TL.P[b])+' س'+ar(TL.LN[b]);
+  return {pg,ay:rngTxt(rng),rng,n:b-a+1}})}
+function segTxt(seg){return seg.A?ayRuns(seg.A,seg.up):runsOf(seg.L).map(runTxt)}
 let PCACHE={k:'',v:null};
 function sessDays(){const key=Object.keys(S.all).map(k=>{const w=S.all[k]||{};return k+(w.holiday?'h':'')+JSON.stringify(w.cancel||{})+JSON.stringify(w.sched||{})}).join(';')+'|'+JSON.stringify(S.cfg.terms)+'|'+JSON.stringify(S.cfg.programs)+'|'+iso(today0())+'|'+(PCACHE.ver||0);if(PCACHE.k===key)return PCACHE.v;
  const out=new Map(),keep=ui.term;
@@ -1098,10 +1112,10 @@ const paused=(pl,d)=>(pl.pause||[]).some(x=>d>=x.from&&(!x.to||d<x.to));
 const amtAt=(pl,d)=>{let n=+pl.n||5;(pl.amt||[]).slice().sort((a,b)=>a.from<b.from?-1:1).forEach(x=>{if(d>=x.from)n=+x.n||n});return Math.max(1,n)};
 function tNof(st,pl){pl=pl||plOf(st.id);if(pl&&pl.tN!=null&&pl.tN!=='')return Math.max(0,+pl.tN);const c=((S.plans||{})._cfg||{}).tN||{};return c[st.b]!=null?Math.max(0,+c[st.b]):3}
 function planSegs(st,extra){const pl=plOf(st.id);if(!pl||!pl.start)return [];const up=pl.dir==='up',today=iso(today0()),D=sessDays(),out=[];let after=0;
- const s0=lineAt(pl.p,pl.l);let cur=up?ORDUI[s0]:s0;
+ const s0=lineAt(pl.p,pl.l),g0=TL.G[s0];let cur=(TL.W[s0]===1||s0-AL[g0]<AE[g0]-s0)?g0:nextA(g0,up);
  for(const day of D){if(day.iso<pl.start||paused(pl,day.iso))continue;if(pl.abs&&day.iso<=today&&absentOn(day,st.id))continue;
   let L;if(pl.mode==='tbl'){const r=(pl.tbl||[])[out.length];if(!r)break;const a=lineAt(r.p1,r.l1),b=lineAt(r.p2,r.l2);L=[];for(let i=Math.min(a,b);i<=Math.max(a,b);i++)L.push(i)}
-  else{if(cur>=TL.n)break;const k=amtAt(pl,day.iso),e=Math.min(TL.n-1,cur+k-1);L=[];for(let i=cur;i<=e;i++)L.push(up?ORDU[i]:i);cur=e+1}
+  else{if(cur<0)break;const r=snapSeg(cur,amtAt(pl,day.iso),up);out.push({iso:day.iso,d:day.d,proj:!!day.proj,A:[r.a,r.b],up});cur=r.nx;if(day.iso>today&&++after>=(extra||1))break;continue}
   out.push({iso:day.iso,d:day.d,proj:!!day.proj,L});if(day.iso>today&&++after>=(extra||1))break}
  return out}
 function planAt(st,date){const segs=planSegs(st,16),k=iso(date),i=segs.findIndex(x=>x.iso===k);if(i<0)return null;const N=tNof(st);return {seg:segs[i],prev:segs.slice(Math.max(0,i-N),i),next:segs[i+1]||null,N}}
