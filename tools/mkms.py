@@ -598,6 +598,12 @@ R("«المحذوفات» ٣٠ يوم تقدر ترجعه منها","«المح�
 R("نشاط المعلمين (آخر ١٤ يوم)","نشاط المعلمين (آخر ١٤ يوماً)")
 R("ترسلها للإدارة أو الجهة المعلمة.","ترسلها للإدارة أو الجهة المعنية.")
 R("يمكن أن المعلم أوقف هذا الرابط.","ربما أوقف المعلم هذا الرابط.")
+# قرارات التدقيق: SRI للمكتبات الخارجية، انتهاء الدعوات بعد ٧ أيام، وأهداف لمس أكبر للروابط النصية
+R("s.src=src;s.onload=res;","s.src=src;const _I={'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js':'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js':'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk'};if(_I[src]){s.integrity=_I[src];s.crossOrigin='anonymous'}s.onload=res;")
+R("set({role,by:ME,t:Date.now()})","set({role,by:ME,t:Date.now(),exp:Date.now()+7*864e5})")
+R("if(iv.exists){INVD=iv.data();return authView('invite')}","if(iv.exists&&!(iv.data().exp&&iv.data().exp<Date.now())){INVD=iv.data();return authView('invite')}")
+R("احذف الرابط إذا ما عاد تحتاجه.","احذف الرابط إذا ما عاد تحتاجه، وينتهي تلقائياً بعد ٧ أيام.")
+R(".lnk{background:none;border:0;padding:0;",".lnk{background:none;border:0;padding:5px 0;margin:-5px 0;")
 # اتجاه الأرقام: عزل التواريخ والعدّادات (LTR) في عناصر الواجهة فقط (لا النصوص المصدَّرة)
 import re as _re
 _fm=r"fmt\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)"

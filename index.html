@@ -108,7 +108,7 @@ td.big{font-weight:700}
 .ro .seg button,.ro .edit{pointer-events:none;opacity:.7}
 @media(max-width:640px){.row{grid-template-columns:1fr;gap:6px}.seg{width:100%}.form,.srow{grid-template-columns:1fr 1fr}.form button,.srow button{grid-column:span 2}.srow input{grid-column:span 2}.prow{grid-template-columns:1fr}.brand{font-size:26px}.brand img{height:40px}nav{margin-inline-start:0;width:100%}nav a{flex:1;text-align:center;padding:9px 6px}}
 .dlg.wide{max-width:780px}
-.lnk{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:start;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.lnk{background:none;border:0;padding:5px 0;margin:-5px 0;font:inherit;color:inherit;cursor:pointer;text-align:start;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
 .lnk:hover{text-decoration-color:currentColor}
 .nt{display:block;font-size:16px;color:var(--mut);font-weight:400;margin-top:2px}
 .nm{flex-wrap:wrap}
@@ -901,7 +901,7 @@ const RN={editors:'معلم',viewers:'اطلاع فقط'};
 function invURL(c){return location.origin+location.pathname+'?'+(HIDN()==='wtd'?'':'h='+HIDN()+'&')+'inv='+c}
 function fbExtraBox(){if(ROLE!=='admin')return '';let h='';
  if(ui.invs===undefined){ui.invs=null;FBS.collection(HP('invites')).get().then(q=>{ui.invs=q.docs.map(d=>Object.assign({id:d.id},d.data()));if(ui.view==='settings')render()}).catch(()=>{ui.invs=[]})}
- h+='<h2>روابط الدعوة</h2><p class="mut" style="margin:0 0 6px">اللي يفتح الرابط ويسجّل يدخل على طول بالصلاحية المحددة بدون انتظار موافقتك. احذف الرابط إذا ما عاد تحتاجه.</p>';
+ h+='<h2>روابط الدعوة</h2><p class="mut" style="margin:0 0 6px">اللي يفتح الرابط ويسجّل يدخل على طول بالصلاحية المحددة بدون انتظار موافقتك. احذف الرابط إذا ما عاد تحتاجه، وينتهي تلقائياً بعد ٧ أيام.</p>';
  (ui.invs||[]).forEach(x=>{h+=`<div class="srow trow"><span><b>${RN[x.role]||''}</b> <span class="mut">· ${x.t?hfull(new Date(x.t)):''}</span><div class="plink lat" dir="ltr">${esc(invURL(x.id))}</div></span><button class="btn g s" data-inv="copy" data-id="${esc(x.id)}">نسخ</button><button class="btn dg s" data-inv="del" data-id="${esc(x.id)}">حذف</button></div>`});
  h+=`<div class="form" style="grid-template-columns:minmax(0,1fr) auto;margin-top:6px"><select id="invR"><option value="editors">رابط دعوة لمعلم (يحضّر ويعدّل)</option><option value="viewers">رابط دعوة للاطلاع فقط</option></select><button class="btn" data-inv="new">إنشاء رابط</button></div>`;
  if(ui.bks===undefined){ui.bks=null;FBS.doc(HP('backups/_index')).get().then(x=>{ui.bks=(x.exists&&x.data().list)||[];if(ui.view==='settings')render()}).catch(()=>{ui.bks=[]})}
@@ -935,7 +935,7 @@ async function delHalaqa(id){const base='halaqat/'+id+'/';
  try{await FBS.doc(base+'meta/access').delete()}catch(e){}await FBS.doc('registry/'+id).delete()}
 main.addEventListener('click',async e=>{const t=e.target.closest('[data-inv],[data-bk],[data-xfer],[data-pa]');if(!t||readOnly)return;const D=t.dataset;
  if(D.inv==='new'){const c=Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join(''),role=$('#invR').value;
-  try{await FBS.doc(HP('invites/'+c)).set({role,by:ME,t:Date.now()});(ui.invs=ui.invs||[]).push({id:c,role,t:Date.now()});log('رابط دعوة جديد ('+RN[role]+')');try{await navigator.clipboard.writeText(invURL(c));toast('أُنشئ الرابط ونُسخ')}catch(x){toast('أُنشئ الرابط')}render()}catch(x){toast('تعذّر الإنشاء')}return}
+  try{await FBS.doc(HP('invites/'+c)).set({role,by:ME,t:Date.now(),exp:Date.now()+7*864e5});(ui.invs=ui.invs||[]).push({id:c,role,t:Date.now()});log('رابط دعوة جديد ('+RN[role]+')');try{await navigator.clipboard.writeText(invURL(c));toast('أُنشئ الرابط ونُسخ')}catch(x){toast('أُنشئ الرابط')}render()}catch(x){toast('تعذّر الإنشاء')}return}
  if(D.inv==='copy'){try{await navigator.clipboard.writeText(invURL(D.id));toast('نُسخ الرابط')}catch(x){toast('تعذّر النسخ')}return}
  if(D.inv==='del'){if(!await ask('حذف رابط الدعوة؟ ما عاد أحد يقدر يدخل منه.','حذف'))return;try{await FBS.doc(HP('invites/'+D.id)).delete();ui.invs=(ui.invs||[]).filter(x=>x.id!==D.id);log('حذف رابط دعوة');render()}catch(x){toast('تعذّر الحذف')}return}
  if(D.bk==='now'){t.disabled=true;await cloudBackup(true);return}
@@ -1616,7 +1616,7 @@ function makePdf(cv){const {jsPDF}=window.jspdf,k=cv._k,pw=cv.width,ph=Math.roun
  for(let y=0,i=0;y<cv.height;y+=ph,i++){const h=Math.min(ph,cv.height-y);pc.height=ph;const g=pc.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,pw,ph);g.drawImage(cv,0,y,pw,h,0,0,pw,h);
   if(i)d.addPage([pw*k,ph*k],'p');d.addImage(pc.toDataURL('image/jpeg',.92),'JPEG',0,0,pw*k,ph*k)}
  return d.output('blob')}
-function loadLib(src,has){if(has())return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+function loadLib(src,has){if(has())return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;const _I={'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js':'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js':'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk'};if(_I[src]){s.integrity=_I[src];s.crossOrigin='anonymous'}s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
 async function expXlsx(){toast('جاري تجهيز ملف إكسل…');
  try{await loadLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',()=>window.XLSX)}catch(e){toast('تعذّر تحميل أداة إكسل');return}
  const X=window.XLSX,wb=X.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
@@ -1836,7 +1836,7 @@ async function fbRoute(){const u=authUser;
  const em=u.email.toLowerCase();if(NEWH)return authView('newh');if(!a.exists)return authView(HIDV==='wtd'?'first':'nohalaqa');
  ACC=a.data();ROLE=(ACC.admins||[]).includes(em)?'admin':(ACC.sups||[]).includes(em)?'sup':(ACC.editors||[]).includes(em)?'editor':(ACC.viewers||[]).includes(em)?'viewer':null;
  if(!ROLE){const e=em;if(!fbRoute.w){fbRoute.w=FBS.doc(HP('meta/access')).onSnapshot(x=>{const d=x.exists?x.data():{};if([...(d.admins||[]),...(d.sups||[]),...(d.editors||[]),...(d.viewers||[])].includes(e))location.reload()},()=>{});let had=false;FBS.doc(HP('requests/'+e)).onSnapshot(x=>{if(x.exists)had=true;else if(had)location.reload()},()=>{})}
-  if(INV){try{const iv=await tmo(FBS.doc(HP('invites/'+INV)).get(),15000,'timeout');if(iv.exists){INVD=iv.data();return authView('invite')}}catch(x){}}
+  if(INV){try{const iv=await tmo(FBS.doc(HP('invites/'+INV)).get(),15000,'timeout');if(iv.exists&&!(iv.data().exp&&iv.data().exp<Date.now())){INVD=iv.data();return authView('invite')}}catch(x){}}
   let r=null;try{r=await tmo(FBS.doc(HP('requests/'+e)).get(),15000,'timeout')}catch(x){}return authView(r&&r.exists?'waiting':'denied',INV?'رابط الدعوة منتهي أو موقوف، اطلب رابط جديد أو أرسل طلب انضمام.':'')}
  await Promise.all([tmo(FBS.doc('platform/info').get(),8000,'timeout').then(x=>{PINFO=x.exists?(x.data()||{}):{}}).catch(()=>{}),tmo(FBS.doc('platform/news').get(),8000,'timeout').then(x=>{NEWS=x.exists?(x.data()||{}):{}}).catch(()=>{})]);
  if(HIDV!=='wtd'){try{const g=await tmo(FBS.doc('registry/'+HIDV).get(),10000,'timeout');
