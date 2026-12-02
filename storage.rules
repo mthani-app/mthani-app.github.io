@@ -1,0 +1,9 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      // Mathani stores its static assets in GitHub Pages and does not use Firebase Storage.
+      allow read, write: if false;
+    }
+  }
+}
