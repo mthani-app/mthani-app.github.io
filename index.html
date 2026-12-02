@@ -363,8 +363,11 @@ const P=()=>S.cfg.points;
 const prog=id=>S.cfg.programs.find(x=>x.id===id);
 function ptsOf(k,pid){if(!k)return 0;const p=pid&&prog(pid);const t=(p&&p.points)||P();return +(t[k]==null?P()[k]:t[k])||0}
 const tasPts=v=>v==='y'?(+P().ty||0):v==='n'?(+P().tn||0):0;
-const stu=id=>S.students.find(x=>x.id===id);
-const AS=()=>S.students.filter(s=>!s.arch);
+const teacherBatchIds=()=>isFB()&&ROLE==='editor'?(myHal()||[]):null;
+const visibleBatches=()=>{const ids=teacherBatchIds();return ids===null?S.cfg.batches:S.cfg.batches.filter(b=>ids.includes(b.id))};
+const visibleStudents=()=>{const ids=teacherBatchIds();return ids===null?S.students:S.students.filter(s=>ids.includes(s.b))};
+const stu=id=>visibleStudents().find(x=>x.id===id);
+const AS=()=>visibleStudents().filter(s=>!s.arch);
 const batchName=id=>(S.cfg.batches.find(b=>b.id===id)||{}).name||'بدون حلقة';
 const TERM=()=>S.cfg.terms.find(t=>t.id===ui.term)||S.cfg.terms.find(t=>t.id===S.cfg.cur)||S.cfg.terms[0];
 const NW=()=>TERM().weeks;
@@ -386,8 +389,8 @@ const noteOf=(n,key,sid)=>((WK(n)&&WK(n).notes&&WK(n).notes[key])||{})[sid]||'';
 function done(n,key){const r=recOf(n,key);return AS().filter(s=>r[s.id]).length}
 function weekComplete(n){if(isHol(n))return true;const all=sessions(n);return AS().length>0&&all.length>0&&active(n).every(s=>done(n,s.key)>=AS().length)}
 function grouped(list){const so=S.cfg.sort||'batch',ix=new Map(S.students.map((s,i)=>[s,i]));list=list.slice();if(so==='name')list.sort((a,b)=>a.name.localeCompare(b.name,'ar'));else if(so==='custom')list.sort((a,b)=>((a.o==null?ix.get(a):a.o)-(b.o==null?ix.get(b):b.o)));
- const g=S.cfg.batches.map(b=>({b,items:list.filter(s=>s.b===b.id)}));
- const lost=list.filter(s=>!S.cfg.batches.some(b=>b.id===s.b));if(lost.length)g.push({b:{id:'',name:'بدون حلقة'},items:lost});return g}
+ const B=visibleBatches(),g=B.map(b=>({b,items:list.filter(s=>s.b===b.id)}));
+ const lost=list.filter(s=>!B.some(b=>b.id===s.b));if(lost.length)g.push({b:{id:'',name:'بدون حلقة'},items:lost});return g}
 function autoWeeks(){if(readOnly)return;const t=S.cfg.terms.find(x=>x.id===S.cfg.cur);if(!t)return;const w=weekByDate(t);if(w>t.weeks){t.weeks=w;saveCfg()}}
 function checkAdvance(n){if(n===NW()&&weekComplete(n)){TERM().weeks++;saveCfg();toast('اكتمل الأسبوع '+n+' — تمت إضافة الأسبوع '+(n+1));log('إضافة الأسبوع '+(n+1)+' تلقائياً')}}
 const sessLabel=(n,s)=>(s.gen?'':s.pname+' ')+DAYS[s.day]+' '+fmt(dayDate(n,s.day))+' (أسبوع '+n+')';
@@ -467,7 +470,7 @@ function vTake(){
   h+='</div>'});
  return h+'</section>'}
 
-function calc(f=ui){const per={};S.students.forEach(s=>per[s.id]={sh:0,p:0,l:0,e:0,m:0,a:0,n:0,ty:0,tn:0,ap:0,tp:0,bp:0,pts:0,hp:0,np:0,rpg:0,gs:0,gn:0,er:0});
+function calc(f=ui){const per={},students=visibleStudents();students.forEach(s=>per[s.id]={sh:0,p:0,l:0,e:0,m:0,a:0,n:0,ty:0,tn:0,ap:0,tp:0,bp:0,pts:0,hp:0,np:0,rpg:0,gs:0,gn:0,er:0});
  let sessCount=0;const weekPct=[];const W=f.stW,Pf=f.stP,B=f.stB;
  for(let n=1;n<=NW();n++){if(W!=='all'&&+W!==n)continue;let wa=0,wn=0;
   if(isHol(n)){weekPct.push({n,v:null,hol:true});continue}
@@ -481,7 +484,7 @@ function calc(f=ui){const per={};S.students.forEach(s=>per[s.id]={sh:0,p:0,l:0,e
   weekPct.push({n,v:wn?wa/wn:null})}
  if(Pf==='all')S.bonus.forEach(b=>{const o=per[b.sid];if(!o||(b.term||'t1')!==TERM().id)return;if(W!=='all'&&+W!==b.week)return;o.bp+=+b.pts||0});
  Object.values(per).forEach(o=>o.pts=o.ap+o.tp+o.bp+o.hp);
- let rows=S.students.filter(s=>(B==='all'||s.b===B)&&(!s.arch||per[s.id].n||per[s.id].bp)).map(s=>Object.assign({s,pct:per[s.id].n?(per[s.id].sh+per[s.id].p+per[s.id].l)/per[s.id].n:null},per[s.id]));
+ let rows=students.filter(s=>(B==='all'||s.b===B)&&(!s.arch||per[s.id].n||per[s.id].bp)).map(s=>Object.assign({s,pct:per[s.id].n?(per[s.id].sh+per[s.id].p+per[s.id].l)/per[s.id].n:null},per[s.id]));
  rows.sort((a,b)=>b.pts-a.pts||(b.pct||0)-(a.pct||0)||a.s.name.localeCompare(b.s.name,'ar'));
  return {rows,sessCount,weekPct}}
 const pctT=v=>v==null?'—':Math.round(v*100)+'%';
@@ -576,27 +579,27 @@ function vStats(){const {rows,sessCount,weekPct}=calc();
  bl.forEach(o=>{h+=`<div class="hb ab" style="--c:var(--rd)"><span>${esc(o.l)}</span><span class="tr"><i style="width:${Math.round(o.a/o.n*100)}%"></i></span><span>غياب ${pctT(o.a/o.n)} · عذر ${o.e}</span></div>`});
  h+=vCal();return h+'<p class="mut">نسبة الحضور = (بشماغ + حاضر + متأخر) ÷ كل الحالات المسجّلة، بدون أيام وأسابيع الإجازة. «سمّع» = عدد مرات التسميع من عدد مرات تسجيله. النقاط تُحسب بالقيم الحالية في الإعدادات، والإضافية تظهر فقط عند اختيار «كل البرامج».</p>'}
 
-function vStudents(){const act=AS(),arch=S.students.filter(s=>s.arch);
+function vStudents(){const act=AS(),arch=visibleStudents().filter(s=>s.arch),teacher=isFB()&&ROLE==='editor';
  let h=`<h1>الطلاب (${act.length})</h1>${isFB()?'<div class="acts" style="margin-top:8px"><button class="btn g s" data-stucards="1">حسابات الطلاب</button></div>':''}${tNBox()}<div class="acts" style="margin-top:8px;align-items:center"><span class="mut">الترتيب:</span><div class="tseg">${[['batch','حسب الإضافة'],['name','أبجدي'],['custom','ترتيب الحلقة']].map(([k,l])=>`<button class="${(S.cfg.sort||'batch')===k?'on':''}" data-sort="${k}"${readOnly?' disabled':''}>${l}</button>`).join('')}</div></div>${(S.cfg.sort==='custom'&&!readOnly)?'<p class="mut" style="margin:6px 0 0">رتّبهم بالأسهم ▲▼ بنفس ترتيب جلوسهم، ويطلعون كذا في التحضير.</p>':''}`;
- if(!readOnly){h+=`<form class="form edit" id="addSt" style="margin-top:14px"><input type="text" id="stName" placeholder="اسم الطالب" autocomplete="off"><select id="stB">${S.cfg.batches.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn">إضافة</button></form>
+ if(!readOnly){h+=`<form class="form edit" id="addSt" style="margin-top:14px"><input type="text" id="stName" placeholder="اسم الطالب" autocomplete="off"><select id="stB">${visibleBatches().map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn">إضافة</button></form>
  <details class="edit"><summary>إضافة عدة أسماء حلقة واحدة</summary><textarea id="bulk" placeholder="اسم في كل سطر"></textarea><div class="acts" style="margin-top:8px"><select id="bulkB" style="max-width:220px">${S.cfg.batches.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn" data-act="bulk">إضافة الكل</button></div></details>`}
  grouped(act).forEach(g=>{
   h+=`<div class="grp"><h3>${esc(g.b.name)} <span class="mut">(${g.items.length})</span></h3>`;
   if(!g.items.length)h+='<div class="mut" style="padding:8px 0">لا يوجد طلاب في هذه الحلقة.</div>';
-  g.items.forEach(s=>{h+=`<div class="srow s5">${S.cfg.sort==='custom'&&!readOnly?`<span class="ord"><button class="xb" data-ord="${esc(s.id)}|-1" aria-label="فوق">▲</button><button class="xb" data-ord="${esc(s.id)}|1" aria-label="تحت">▼</button></span>`:''}<input type="text" value="${esc(s.name)}" data-ren="${esc(s.id)}" aria-label="اسم الطالب"${readOnly?' disabled':''}><select data-mv="${esc(s.id)}" aria-label="الحلقة"${readOnly?' disabled':''}>${S.cfg.batches.map(b=>`<option value="${esc(b.id)}"${b.id===s.b?' selected':''}>${esc(b.name)}</option>`).join('')}</select><button class="btn g s" data-prof="${esc(s.id)}">السجل</button>${readOnly?'':`<button class="btn g s" data-arch="${esc(s.id)}">أرشفة</button><button class="btn dg s" data-del="${esc(s.id)}">حذف</button>`}</div>`});
+  g.items.forEach(s=>{h+=`<div class="srow s5">${S.cfg.sort==='custom'&&!readOnly?`<span class="ord"><button class="xb" data-ord="${esc(s.id)}|-1" aria-label="فوق">▲</button><button class="xb" data-ord="${esc(s.id)}|1" aria-label="تحت">▼</button></span>`:''}<input type="text" value="${esc(s.name)}" data-ren="${esc(s.id)}" aria-label="اسم الطالب"${readOnly?' disabled':''}><select data-mv="${esc(s.id)}" aria-label="الحلقة"${readOnly?' disabled':''}>${visibleBatches().map(b=>`<option value="${esc(b.id)}"${b.id===s.b?' selected':''}>${esc(b.name)}</option>`).join('')}</select><button class="btn g s" data-prof="${esc(s.id)}">السجل</button>${readOnly?'':`<button class="btn g s" data-arch="${esc(s.id)}">أرشفة</button><button class="btn dg s" data-del="${esc(s.id)}">حذف</button>`}</div>`});
   h+='</div>'});
  h+=`<details style="margin-top:18px"><summary>المؤرشفون (${arch.length})</summary><p class="mut">لا يظهرون في التحضير ولا التنبيهات، ويبقى سجلهم في الإحصائيات.</p>`;
  arch.forEach(s=>{h+=`<div class="al"><button class="lnk" data-prof="${esc(s.id)}"><b>${esc(s.name)}</b></button><span class="mut">${esc(batchName(s.b))}${s.grad?' · متخرّج':''}</span>${readOnly?'':`<button class="xb" data-unarch="${esc(s.id)}">استرجاع</button><button class="xb" data-del="${esc(s.id)}" style="color:var(--rd)">حذف نهائي</button>`}</div>`});
- const noPh=act.filter(x=>!x.phone).length;h+='</details>'+`<details style="margin-top:8px"><summary>أرقام أولياء الأمور ${noPh?'(ناقص '+noPh+')':'(مكتملة)'}</summary><p class="mut">اكتب الرقم ويتحفظ لحاله، ويستخدم في رسائل الغياب وواتساب.</p>${act.map(x=>`<div class="srow trow"><span>${esc(x.name)}</span><input type="text" inputmode="tel" data-phone="${esc(x.id)}" value="${esc(ar(x.phone||''))}" placeholder="٠٥٠٠٠٠٠٠٠٠" aria-label="جوال ولي أمر ${esc(x.name)}"${readOnly?' disabled':''}></div>`).join('')}</details>`;h+='<h2>الحلقات</h2><p class="mut">رتّب الحلقات من الأعلى للأدنى، لأن الترقية تنقل كل حلقة للتي فوقها.</p>';
+ const noPh=act.filter(x=>!x.phone).length;h+='</details>'+`<details style="margin-top:8px"><summary>أرقام أولياء الأمور ${noPh?'(ناقص '+noPh+')':'(مكتملة)'}</summary><p class="mut">اكتب الرقم ويتحفظ لحاله، ويستخدم في رسائل الغياب وواتساب.</p>${act.map(x=>`<div class="srow trow"><span>${esc(x.name)}</span><input type="text" inputmode="tel" data-phone="${esc(x.id)}" value="${esc(ar(x.phone||''))}" placeholder="٠٥٠٠٠٠٠٠٠٠" aria-label="جوال ولي أمر ${esc(x.name)}"${readOnly?' disabled':''}></div>`).join('')}</details>`;if(teacher){h+='<h2>حلقتك</h2><p class="mut">تظهر هنا بيانات الحلقة المخصصة لحسابك فقط.</p>'+visibleBatches().map(b=>`<div class="panel">${esc(b.name)} · ${act.filter(s=>s.b===b.id).length} طالب</div>`).join('')}
+ else{h+='<h2>الحلقات</h2><p class="mut">رتّب الحلقات من الأعلى للأدنى، لأن الترقية تنقل كل حلقة للتي فوقها.</p>';
  S.cfg.batches.forEach((b,i)=>{h+=`<div class="srow s5"><input type="text" value="${esc(b.name)}" data-bren="${esc(b.id)}" aria-label="اسم الحلقة"${readOnly?' disabled':''}><span class="mut">${act.filter(s=>s.b===b.id).length} طالب</span>${readOnly?'':`<button class="btn g s" data-bup="${i}" ${i?'':'disabled'} aria-label="أعلى">▲</button><button class="btn g s" data-bdn="${i}" ${i<S.cfg.batches.length-1?'':'disabled'} aria-label="أدنى">▼</button><button class="btn dg s" data-bdel="${esc(b.id)}">حذف</button>`}</div>`});
- if(!readOnly)h+=`<form class="form edit" id="addB" style="margin-top:10px;grid-template-columns:minmax(0,1fr) auto"><input type="text" id="bName" placeholder="اسم حلقة جديدة"><button class="btn">إضافة حلقة</button></form>
- `;
+ if(!readOnly)h+=`<form class="form edit" id="addB" style="margin-top:10px;grid-template-columns:minmax(0,1fr) auto"><input type="text" id="bName" placeholder="اسم حلقة جديدة"><button class="btn">إضافة حلقة</button></form>`}
  return h}
 
 /* ---------- follow-up cases ---------- */
 const CT={call:'اتصال بولي الأمر',msg:'رسالة لولي الأمر',meet:'لقاء مع الطالب',visit:'زيارة',other:'أخرى'};
 const whoN=u=>(u&&NAMES[u])||(u&&typeof ACC!=='undefined'&&ACC&&ACC.names&&ACC.names[u])||(u&&String(u).includes('@')?String(u).split('@')[0]:'')||(local&&u)||'';
-const csList=()=>Object.entries(S.cases||{}).filter(([id,c])=>c&&c.sid).map(([id,c])=>Object.assign({},c,{id}));
+const csList=()=>{const ids=new Set(visibleStudents().map(s=>s.id));return Object.entries(S.cases||{}).filter(([id,c])=>c&&c.sid&&ids.has(c.sid)).map(([id,c])=>Object.assign({},c,{id}))};
 const openCase=sid=>csList().find(c=>c.sid===sid&&c.st!=='c');
 const actsOf=c=>Object.entries(c.acts||{}).filter(([i,a])=>a&&a.t).map(([id,a])=>Object.assign({},a,{id})).sort((x,y)=>x.t-y.t);
 const lastT=c=>Math.max(c.t||0,...actsOf(c).map(a=>a.t));
@@ -659,7 +662,7 @@ function pDataAll(list){const keep=ui.term;ui.term=S.cfg.cur;try{const rows=calc
   for(let n=Math.min(NW(),weekByDate());n>=1&&weeks.length<10;n--){if(isHol(n)){weeks.push({n,hol:1,f:fmt(dayDate(n,0)),t:fmt(dayDate(n,6))});continue}
    const it=[];active(n).forEach(s=>{const k=recOf(n,s.key)[st.id];if(k)it.push([s.gen?'':s.pname,s.day,k,s.tasmee&&ATT.has(k)?(tasOf(n,s.key)[st.id]||''):''])});
    if(it.length)weeks.push({n,f:fmt(dayDate(n,0)),t:fmt(dayDate(n,6)),it})}
-  const ph=waNum(st.phone||''),sibs=ph?S.students.filter(x=>x!==st&&!x.arch&&x.portal&&waNum(x.phone||'')===ph).map(x=>({t:x.portal,n:x.name})):[];
+  const ph=waNum(st.phone||''),sibs=ph?visibleStudents().filter(x=>x!==st&&!x.arch&&x.portal&&waNum(x.phone||'')===ph).map(x=>({t:x.portal,n:x.name})):[];
   const peers=rows.filter(x=>x.s.b===st.b&&!x.s.arch).sort((a,b)=>b.pts-a.pts),rk=peers.findIndex(x=>x.s.id===st.id)+1;
   return {pl:planPortal(st),rk:rk||0,rkn:peers.length,hz:hzPortal(st),sibs,hid:HIDN(),sid:st.id,name:st.name,batch:batchName(st.b),title:hTitle(),logo:S.cfg.logo||'',term:TERM().name,pct:r.pct==null?null:r.pct,c,ty:r.ty||0,tn:r.tn||0,pts:r.pts||0,bp:r.bp||0,weeks}})}finally{ui.term=keep}}
 function portalHTML(d,preview){const lg=d.logo||(d.hid==='wtd'?'mathani-logo.svg':'');const tas=d.ty+d.tn;
@@ -679,9 +682,9 @@ async function portalFB(){window.__wtdOK=true;pView('<div class="empty">جاري
   if(!sn.exists){const me=stuMe();if(me)try{localStorage.removeItem('msh-stu')}catch(x){}return pView('<div class="empty"><h2>'+(me?'تغيّر رمز دخولك':'الرابط غير صالح')+'</h2><p class="mut">'+(me?'اطلب الرمز الجديد من معلمك وادخل مرة ثانية.':'ربما أوقف المعلم هذا الرابط. تواصل معه للحصول على رابط جديد.')+'</p><p><a class="btn" href="'+location.pathname+'" onclick="setTimeout(function(){location.reload()},50)">صفحة الدخول</a></p></div>')}
   const d=sn.data();applyBrand(d.title||'حلقات جامع محمد بن سلطان',d.logo||(d.hid==='wtd'?'mathani-wordmark-light.svg':''));pView(portalHTML(d))}catch(e){pView('<div class="empty"><h2>تعذّر التحميل</h2><p class="mut">تأكد من الإنترنت وحدّث الصفحة.</p></div>')}}
 function portalSoon(){if(!isFB()||readOnly||!ready||!S.students.some(x=>x.portal))return;clearTimeout(pT);pT=setTimeout(portalSync,4000)}
-async function portalSync(){if(!isFB()||readOnly)return;phLoad();const list=S.students.filter(x=>x.portal),data=pDataAll(list),jobs=[];
+async function portalSync(){if(!isFB()||readOnly)return;phLoad();const list=visibleStudents().filter(x=>x.portal),data=pDataAll(list),jobs=[];
  list.forEach((st,i)=>{const h=JSON.stringify(data[i]);if(PH[st.portal]!==h)jobs.push([st.portal,data[i],h])});
- const live=new Set(list.map(x=>x.portal));Object.keys(PH).forEach(t=>{if(!live.has(t))jobs.push([t,null])});
+ const live=new Set(list.map(x=>x.portal));if(ROLE!=='editor')Object.keys(PH).forEach(t=>{if(!live.has(t))jobs.push([t,null])});
  for(const [t,d,h] of jobs){try{if(d){await FBS.doc('portal/'+t).set(Object.assign({updated:Date.now()},d));PH[t]=h}else{await FBS.doc('portal/'+t).delete();delete PH[t]}}catch(e){}}
  try{localStorage.setItem('msh-ph-'+HIDN(),JSON.stringify(PH))}catch(e){}}
 async function portalMake(st){if(st.portal)return st.portal;st.portal=ptok();saveSt();log('إنشاء رابط ولي الأمر للطالب '+st.name);clearTimeout(pT);await portalSync();return st.portal}
@@ -1639,11 +1642,11 @@ async function expXlsx(){toast('جاري تجهيز ملف إكسل…');
  const s2=[['الأسبوع','التاريخ','اليوم','البرنامج','الطالب','الحلقة','الحالة','التسميع','النقاط','ملاحظة']];
  for(let n=1;n<=NW();n++){if(isHol(n)){s2.push([n,ar(hfull(dayDate(n,0))),'','أسبوع إجازة','','','','','','']);continue}
   sessions(n).forEach(s=>{const r=recOf(n,s.key),tz=tasOf(n,s.key);if(s.cx){s2.push([n,ar(hfull(dayDate(n,s.day))),DAYS[s.day],s.pname,'','','يوم إجازة','','','']);return}
-   S.students.forEach(st=>{const k=r[st.id],nt=noteOf(n,s.key,st.id),tv=s.tasmee&&ATT.has(k)?tz[st.id]:null;if(!k&&!nt)return;
+   visibleStudents().forEach(st=>{const k=r[st.id],nt=noteOf(n,s.key,st.id),tv=s.tasmee&&ATT.has(k)?tz[st.id]:null;if(!k&&!nt)return;
     s2.push([n,ar(hfull(dayDate(n,s.day))),DAYS[s.day],s.pname,st.name,batchName(st.b),k?STM[k].l:'',tv?TASM[tv].l:'',k?ptsOf(k,s.pid)+tasPts(tv):'',nt])})})}
  const s3=[['التاريخ','الأسبوع','الطالب','الحلقة','النقاط','السبب']];
  S.bonus.filter(b=>(b.term||'t1')===TERM().id).forEach(b=>{const st=stu(b.sid);if(st)s3.push([b.date?ar(hfull(parse(b.date))):'',b.week||'',st.name,batchName(st.b),b.pts,b.reason||''])});
- const s4=[['الطالب','الحلقة','جوال ولي الأمر','ملاحظات','الحالة']];S.students.forEach(s=>s4.push([s.name,batchName(s.b),s.phone||'',s.note||'',s.arch?(s.grad?'متخرّج':'مؤرشف'):'نشط']));
+ const s4=[['الطالب','الحلقة','جوال ولي الأمر','ملاحظات','الحالة']];visibleStudents().forEach(s=>s4.push([s.name,batchName(s.b),s.phone||'',s.note||'',s.arch?(s.grad?'متخرّج':'مؤرشف'):'نشط']));
  const add=(rows,name,w)=>{const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=w.map(x=>({wch:x}));X.utils.book_append_sheet(wb,ws,name)};
  add(s1,'الملخص',[5,26,14,10,8,8,8,8,8,8,10,12,12,12,12,10]);add(s2,'سجل التحضير',[8,12,10,20,24,14,12,10,8,30]);add(s3,'النقاط الإضافية',[12,8,24,14,8,30]);add(s4,'الطلاب',[26,14,16,40,10]);
  const buf=X.write(wb,{bookType:'xlsx',type:'array'});save('تحضير-'+hTitle().replace(/\s+/g,'-')+'-'+TERM().name+'-'+iso(new Date())+'.xlsx',new Blob([buf]))}
