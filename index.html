@@ -1764,9 +1764,10 @@ function saInit(){ME=(()=>{try{return localStorage.getItem(SN)||''}catch(e){retu
 
 /* ---------- accounts and cloud storage (Firebase) ---------- */
 const FB={"apiKey":"AIzaSyCf0Nt_GVc7Cb2g6DmeDh8ZIBCMgoKFLp4","authDomain":"almthani.firebaseapp.com","projectId":"almthani","storageBucket":"almthani.firebasestorage.app","messagingSenderId":"700972616042","appId":"1:700972616042:web:e0ef0e33aece931eaa3d13"};
-const HIDV='wtd';const HIDV0=(()=>{const ok=x=>!!x&&/^[a-z0-9][a-z0-9-]{2,29}$/.test(x),q=new URLSearchParams(location.search).get('h');
+const HIDV0=(()=>{const ok=x=>!!x&&/^[a-z0-9][a-z0-9-]{2,29}$/.test(x),q=new URLSearchParams(location.search).get('h');
  if(ok(q)){try{localStorage.setItem('msh-hid',q)}catch(e){}return q}try{const v=localStorage.getItem('msh-hid');if(ok(v))return v}catch(e){}return 'wtd'})();
-const NEWH=false;const INV=(new URLSearchParams(location.search).get('inv')||'').replace(/[^a-z0-9]/gi,'').slice(0,40);let INVD=null;
+const HIDV=HIDV0;
+const NEWH=new URLSearchParams(location.search).has('new');const INV=(new URLSearchParams(location.search).get('inv')||'').replace(/[^a-z0-9]/gi,'').slice(0,40);let INVD=null;
 const HP=p=>HIDV==='wtd'?p:'halaqat/'+HIDV+'/'+p;
 let REQS=[];let FBA=null,FBS=null,ACC=null,ROLE=null,AUTHV=null,authUser,fbStarted=false,CFGX=true;
 const isFB=()=>!!FB&&fbStarted;let FBDBG='';
