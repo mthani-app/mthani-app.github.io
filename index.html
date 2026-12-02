@@ -520,7 +520,7 @@ function smart(){const ws=wkStats(),rec=ws.slice(-4),prv=ws.slice(-8,-4),out={ws
  out.risk.sort((a,b)=>b.sc-a.sc);out.up.sort((a,b)=>b.d-a.d);
  const tr=totW(rec),tp=totW(prv);
  if(tr!=null)out.ins.push('الحضور آخر '+ar(rec.length)+' أسابيع '+p100(tr)+(tp!=null?(Math.abs(tr-tp)<.02?'، نفس مستوى الأسابيع اللي قبلها تقريباً.':tr>tp?'، أعلى بـ '+p100(tr-tp)+' من الأسابيع اللي قبلها.':'، أقل بـ '+p100(tp-tr)+' من الأسابيع اللي قبلها.'):'.'));
- if(ui.stB==='all'){const bp=S.cfg.batches.map(b=>{let n=0,a=0;ws.forEach(w=>{for(const sid in w.per){const st=stu(sid);if(st&&st.b===b.id){n+=w.per[sid].n;a+=w.per[sid].a}}});return {b,v:n?a/n:null}}).filter(x=>x.v!=null).sort((x,y)=>y.v-x.v);
+ if(ui.stB==='all'){const bp=visibleBatches().map(b=>{let n=0,a=0;ws.forEach(w=>{for(const sid in w.per){const st=stu(sid);if(st&&st.b===b.id){n+=w.per[sid].n;a+=w.per[sid].a}}});return {b,v:n?a/n:null}}).filter(x=>x.v!=null).sort((x,y)=>y.v-x.v);
   if(bp.length>1&&bp[0].v-bp[bp.length-1].v>=.03)out.ins.push('أعلى حلقة حضوراً '+bp[0].b.name+' ('+p100(bp[0].v)+')، وأقلها '+bp[bp.length-1].b.name+' ('+p100(bp[bp.length-1].v)+').')}
  const aft=ws.filter(w=>w.n>1&&isHol(w.n-1)),oth=ws.filter(w=>!(w.n>1&&isHol(w.n-1)));
  if(aft.length&&oth.length>=2){const a=totW(aft),o=totW(oth),d=o-a;out.hol={a,o,n:aft.length};
@@ -539,7 +539,7 @@ function smartBox(X){const {ws}=X;if(ws.length<2)return '<h2>التحليل ال
  if(!X.up.length)h+='<p class="mut">ما فيه تحسّن واضح للحين.</p>';
  X.up.slice(0,8).forEach(x=>{h+=`<div class="al"><button class="lnk" data-prof="${esc(x.st.id)}"><b>${esc(x.st.name)}</b></button><span class="mut">${p100(x.pp)} ← ${p100(x.rp)}</span><span class="up">▲ ${p100(x.d)}</span></div>`});
  h+='</div></div>';
- const bs=S.cfg.batches.filter(b=>ui.stB==='all'||b.id===ui.stB);
+ const bs=visibleBatches().filter(b=>ui.stB==='all'||b.id===ui.stB);
  h+='<h3 class="sh">خريطة الحضور: الحلقات × الأسابيع</h3><div class="scroll"><table class="heat"><thead><tr><th class="n">الحلقة</th>';
  for(let n=1;n<=NW();n++)h+=`<th>${ar(n)}</th>`;h+='</tr></thead><tbody>';
  bs.forEach(b=>{h+=`<tr><td class="n">${esc(b.name)}</td>`;for(let n=1;n<=NW();n++){if(isHol(n)){h+='<td class="hl" title="إجازة">—</td>';continue}
@@ -567,7 +567,7 @@ function vStats(){const {rows,sessCount,weekPct}=calc();
  const t0=today0(),cw=Math.min(weekByDate(),NW()),ws=dayDate(cw,0);
  h+=`<h2>مقارنة الفترات</h2><div class="cmp">${cmpCard('هذا الأسبوع',periodAgg(ws,addD(ws,7)),periodAgg(addD(ws,-7),ws),'هذا الأسبوع','الأسبوع الماضي')}${cmpCard('آخر ٣٠ يوماً',periodAgg(addD(t0,-29),addD(t0,1)),periodAgg(addD(t0,-59),addD(t0,-29)),'آخر ٣٠ يوماً','الثلاثين قبلها')}</div>`;
  h+='<div class="two"><div><h2>الحضور حسب الحلقة</h2>';
- S.cfg.batches.forEach(b=>{let n=0,a=0;rows.filter(r=>r.s.b===b.id).forEach(r=>{n+=r.n;a+=r.sh+r.p+r.l});if(ui.stB!=='all'&&ui.stB!==b.id)return;
+ visibleBatches().forEach(b=>{let n=0,a=0;rows.filter(r=>r.s.b===b.id).forEach(r=>{n+=r.n;a+=r.sh+r.p+r.l});if(ui.stB!=='all'&&ui.stB!==b.id)return;
   h+=`<div class="hb"><span>${esc(b.name)}</span><span class="tr"><i style="width:${n?Math.round(a/n*100):0}%"></i></span><span>${pctT(n?a/n:null)}</span></div>`});
  h+='</div><div><h2>الحضور حسب الأسبوع</h2>';
  weekPct.forEach(w=>{h+=`<div class="hb" style="--c:var(--or)"><span>الأسبوع ${w.n}</span><span class="tr"><i style="width:${w.v==null?0:Math.round(w.v*100)}%"></i></span><span>${w.hol?'إجازة':pctT(w.v)}</span></div>`});
@@ -867,7 +867,7 @@ function openMonthly(){const M=monthsOfTerm(),o=document.createElement('div');o.
  o.addEventListener('click',e=>{const t=e.target;if(t===o||t.dataset.x==='close'){o.remove();return}if(t.dataset.mm){const p=t.dataset.mm.split('-');o.remove();expMonth(+p[0],+p[1])}});document.body.appendChild(o)}
 function expMonth(y,m){const {per,sess}=monthStats(y,m);if(!sess){toast('ما فيه تحضير في هذا الشهر');return}
  const pm=m===1?[y-1,12]:[y,m-1],prev=monthStats(pm[0],pm[1]).per;let N=0,A=0;Object.values(per).forEach(o=>{N+=o.n;A+=o.a});
- const bp=S.cfg.batches.map(b=>{let n=0,a=0;for(const sid in per){const st=stu(sid);if(st&&st.b===b.id){n+=per[sid].n;a+=per[sid].a}}return {b,v:n?a/n:null}}).filter(x=>x.v!=null).sort((x,y)=>y.v-x.v);
+ const bp=visibleBatches().map(b=>{let n=0,a=0;for(const sid in per){const st=stu(sid);if(st&&st.b===b.id){n+=per[sid].n;a+=per[sid].a}}return {b,v:n?a/n:null}}).filter(x=>x.v!=null).sort((x,y)=>y.v-x.v);
  const rows=[];grouped(AS()).forEach(g=>{const it=g.items.filter(s=>per[s.id]);if(!it.length)return;const bv=bp.find(x=>x.b.id===g.b.id);rows.push({group:g.b.name+(bv?' · '+pctT(bv.v):'')});
   it.forEach(s=>{const o=per[s.id],p=prev[s.id],v=o.a/o.n,pv=p&&p.n?p.a/p.n:null,d=pv==null?'—':Math.abs(v-pv)<.01?'=':(v>pv?'▲ ':'▼ ')+Math.round(Math.abs(v-pv)*100)+'٪';rows.push({cells:[s.name,o.a,o.ab||'—',o.e||'—',o.l||'—',pctT(v),d]})})});
  const absTop=Object.keys(per).map(sid=>({st:stu(sid),ab:per[sid].ab})).filter(x=>x.st&&x.ab>=2).sort((a,b)=>b.ab-a.ab).slice(0,3);
@@ -1032,7 +1032,7 @@ function expHz(st){const S0=hzSum(st),E=hzEntries(st.id);if(!E.length&&!S0.ay){t
 function hzStats(){const {rows}=calc(ui);const R2=rows.filter(r=>r.np||r.rpg||r.gn);if(!R2.length)return '<h2>الحفظ والمراجعة</h2><p class="mut">ما سُجّل حفظ في هذي الفترة.</p>';
  let tn=0,tr=0,gs=0,gn=0;R2.forEach(r=>{tn+=r.np;tr+=r.rpg;gs+=r.gs;gn+=r.gn});
  let h=`<h2>الحفظ والمراجعة</h2><div class="kpis"><div class="kpi"><b>${pgT(tn)}</b>وجه حفظ جديد</div><div class="kpi"><b>${pgT(tr)}</b>وجه مراجعة</div><div class="kpi"><b>${gn?GRM[String(Math.round(gs/gn))].l:'—'}</b>متوسط التقييم</div></div>`;
- if(ui.stB==='all'&&S.cfg.batches.length>1)h+='<h3 class="sh">حسب الحلقة</h3>'+S.cfg.batches.map(b=>{let a=0,c=0;R2.forEach(r=>{if(r.s.b===b.id){a+=r.np;c+=r.rpg}});return `<div class="hb"><span>${esc(b.name)}</span><span class="tr"><i style="width:${tn?Math.round(a/tn*100):0}%"></i></span><span>${pgT(a)} حفظ · ${pgT(c)} مراجعة</span></div>`}).join('');
+ if(ui.stB==='all'&&visibleBatches().length>1)h+='<h3 class="sh">حسب الحلقة</h3>'+visibleBatches().map(b=>{let a=0,c=0;R2.forEach(r=>{if(r.s.b===b.id){a+=r.np;c+=r.rpg}});return `<div class="hb"><span>${esc(b.name)}</span><span class="tr"><i style="width:${tn?Math.round(a/tn*100):0}%"></i></span><span>${pgT(a)} حفظ · ${pgT(c)} مراجعة</span></div>`}).join('');
  h+='<h3 class="sh">الطلاب</h3><div class="scroll"><table><thead><tr><th class="n">الطالب</th><th>حفظ (وجه)</th><th>مراجعة (وجه)</th><th>متوسط التقييم</th><th>الأخطاء</th></tr></thead><tbody>'+
   R2.slice().sort((a,b)=>b.np-a.np).map(r=>`<tr><td class="n"><button class="lnk" data-prof="${esc(r.s.id)}">${esc(r.s.name)}</button></td><td>${pgT(r.np)}</td><td>${pgT(r.rpg)}</td><td>${r.gn?GRM[String(Math.round(r.gs/r.gn))].l:'—'}</td><td>${ar(r.er)}</td></tr>`).join('')+'</tbody></table></div>';return h}
 function hzPortal(st){const S0=hzSum(st),E=hzEntries(st.id).slice(-8).reverse();if(!S0.ay&&!E.length&&!hzHw(st.id))return null;
@@ -1430,7 +1430,7 @@ async function importXlsx(file){if(isFB()&&ROLE==='editor'){toast('استيرا�
  let cnt=0;wl.forEach(n=>Object.values(weeks[n].rec).forEach(r=>cnt+=Object.keys(r).length));
  const o=document.createElement('div');o.className='ov';
  o.innerHTML=`<div class="dlg"><h2 style="margin:0 0 6px">استيراد من إكسل</h2><p style="margin:0 0 8px">الورقة «${esc(sheet)}»: ${cnt} حالة تحضير في ${wl.length} أسابيع (${wl.join('، ')}). سيُستبدل تحضير هذه الأسابيع في «${esc(TERM().name)}» بما في الملف.</p>
-  ${miss.length?`<div class="note">${miss.length} أسماء غير موجودة: ${miss.map(x=>esc(x.name)).join('، ')}<label class="chk"><input type="checkbox" id="impAdd" checked> أضفهم كطلاب جدد في <select id="impB" style="max-width:180px;min-height:36px">${S.cfg.batches.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select></label></div>`:''}
+  ${miss.length?`<div class="note">${miss.length} أسماء غير موجودة: ${miss.map(x=>esc(x.name)).join('، ')}<label class="chk"><input type="checkbox" id="impAdd" checked> أضفهم كطلاب جدد في <select id="impB" style="max-width:180px;min-height:36px">${visibleBatches().map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select></label></div>`:''}
   ${unknown.size?`<div class="note">حالات غير مفهومة تُتجاهل: ${[...unknown].map(esc).join('، ')}</div>`:''}${P.warn.length?`<div class="note">${P.warn.map(esc).join('<br>')}</div>`:''}
   <div class="acts" style="margin-top:12px"><button class="btn" data-x="go">استيراد</button><button class="btn g" data-x="close">إلغاء</button></div></div>`;
  o.addEventListener('click',e=>{const x=e.target.dataset.x;if(e.target===o||x==='close'){o.remove();return}if(x!=='go')return;
@@ -1607,7 +1607,7 @@ function expStats(){const {rows}=calc();
   rows:rows.map((r,i)=>({cells:[i+1,r.s.name,batchName(r.s.b).replace(/^(ال)?حلقة /,''),...ST.map(x=>r[x.k]||'—'),pctT(r.pct),r.bp?sgn(r.bp):'—',r.pts]}))},'إحصائيات-الحضور')}
 function expTerm(){const {rows,sessCount}=calc({stW:'all',stP:'all',stB:'all'});let n=0,a=0;rows.forEach(r=>{n+=r.n;a+=r.sh+r.p+r.l});
  const hol=Array.from({length:NW()},(_,i)=>isHol(i+1)).filter(Boolean).length,out=[];
- const bp=S.cfg.batches.map(b=>{let bn=0,ba=0;rows.filter(r=>r.s.b===b.id).forEach(r=>{bn+=r.n;ba+=r.sh+r.p+r.l});return {b,v:bn?ba/bn:null}}).filter(x=>x.v!=null).sort((x,y)=>y.v-x.v);
+ const bp=visibleBatches().map(b=>{let bn=0,ba=0;rows.filter(r=>r.s.b===b.id).forEach(r=>{bn+=r.n;ba+=r.sh+r.p+r.l});return {b,v:bn?ba/bn:null}}).filter(x=>x.v!=null).sort((x,y)=>y.v-x.v);
  grouped(rows.map(r=>r.s)).forEach(g=>{if(!g.items.length)return;out.push({group:g.b.name});g.items.forEach(s=>{const r=rows.find(x=>x.s===s);out.push({cells:[s.name+(s.arch?' (مؤرشف)':''),...ST.map(x=>r[x.k]||'—'),r.ty||'—',pctT(r.pct),r.pts]})})});
  openExport({title:'تقرير '+TERM().name,sub:(NW()-hol)+' أسابيع دراسية'+(hol?' و'+hol+' إجازة':'')+' · '+sessCount+' يوم',
   summary:[{t:'نسبة الحضور '+pctT(n?a/n:null)},{t:'عدد الطلاب '+AS().length},...(bp[0]?[{t:'الأعلى حضوراً: '+bp[0].b.name+' '+pctT(bp[0].v)}]:[])],
