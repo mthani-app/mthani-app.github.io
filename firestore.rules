@@ -115,7 +115,7 @@ service cloud.firestore {
       allow get: if signedIn() && tMember(hid);
       allow list: if false;
       allow create: if tAdmin(hid) && request.resource.data.get('admin', '') == me();
-      allow update: if tMember(hid)
+      allow update: if tEditor(hid)
         && request.resource.data.admin == resource.data.admin
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'students', 'sups', 'last']);
       allow delete: if false;
