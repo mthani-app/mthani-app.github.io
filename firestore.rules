@@ -3,6 +3,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null && (request.auth.token.email_verified == true || request.auth.token.email.matches('^[0-9]{10,15}@phone[.]mthani[.]app$')); }
     function me() { return request.auth.token.email.lower(); }
+
+    // Legacy/default halaqa (wtd).
     function accDoc() { return /databases/$(database)/documents/meta/access; }
     function hasAcc() { return exists(accDoc()); }
     function acc() { return get(accDoc()).data; }
@@ -11,29 +13,130 @@ service cloud.firestore {
     function isEditor() { return isAdmin() || isSup() || (signedIn() && hasAcc() && me() in acc().editors); }
     function isViewer() { return isEditor() || (signedIn() && hasAcc() && me() in acc().viewers); }
     function member() { return resource == null || me() in resource.data.admins || me() in resource.data.get('sups', []) || me() in resource.data.editors || me() in resource.data.viewers; }
-    function joinRole(r) { return (r == 'editors' || r == 'viewers')
-      && request.resource.data.diff(resource.data).affectedKeys().hasOnly([r, 'names', 'lastInv'])
-      && request.resource.data[r].hasAll(resource.data[r])
-      && request.resource.data[r].size() == resource.data[r].size() + 1
-      && me() in request.resource.data[r]
-      && !(me() in resource.data.admins) && !(me() in resource.data.get('sups', [])) && !(me() in resource.data.editors) && !(me() in resource.data.viewers)
-      && request.resource.data.get('names', {}).diff(resource.data.get('names', {})).affectedKeys().hasOnly([me()]); }
-    function joinOk() { return signedIn() && request.resource.data.get('lastInv', '') != '' && exists(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)) && get(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)).data.get('exp', 9999999999999) > request.time.toMillis() && joinRole(get(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)).data.role); }
+    function joinRole(r) {
+      return (r == 'editors' || r == 'viewers')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([r, 'names', 'lastInv'])
+        && request.resource.data[r].hasAll(resource.data[r])
+        && request.resource.data[r].size() == resource.data[r].size() + 1
+        && me() in request.resource.data[r]
+        && !(me() in resource.data.admins)
+        && !(me() in resource.data.get('sups', []))
+        && !(me() in resource.data.editors)
+        && !(me() in resource.data.viewers)
+        && request.resource.data.get('names', {}).diff(resource.data.get('names', {})).affectedKeys().hasOnly([me()]);
+    }
+    function joinOk() {
+      return signedIn()
+        && request.resource.data.get('lastInv', '') != ''
+        && exists(/databases/$(database)/documents/invites/$(request.resource.data.lastInv))
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)).data.get('exp', 9999999999999) > request.time.toMillis()
+        && joinRole(get(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)).data.role);
+    }
 
-    match /meta/access { allow get: if signedIn() && member(); allow create: if signedIn() && !hasAcc() && request.resource.data.admins == [me()]; allow update: if isAdmin() || joinOk(); allow delete: if isAdmin(); }
-    match /requests/{em} { allow create, update: if signedIn() && em == me(); allow read, delete: if isAdmin() || (signedIn() && em == me()); }
+    // Independent tenant membership for /halaqat/{hid}/...
+    function tAccDoc(hid) { return /databases/$(database)/documents/halaqat/$(hid)/meta/access; }
+    function tHasAcc(hid) { return exists(tAccDoc(hid)); }
+    function tAcc(hid) { return get(tAccDoc(hid)).data; }
+    function tAdmin(hid) { return hid == 'wtd' ? isAdmin() : signedIn() && tHasAcc(hid) && me() in tAcc(hid).get('admins', []); }
+    function tSup(hid) { return hid == 'wtd' ? isSup() : signedIn() && tHasAcc(hid) && me() in tAcc(hid).get('sups', []); }
+    function tEditor(hid) { return hid == 'wtd' ? isEditor() : tAdmin(hid) || tSup(hid) || (signedIn() && tHasAcc(hid) && me() in tAcc(hid).get('editors', [])); }
+    function tViewer(hid) { return hid == 'wtd' ? isViewer() : tEditor(hid) || (signedIn() && tHasAcc(hid) && me() in tAcc(hid).get('viewers', [])); }
+    function tMember(hid) { return tViewer(hid); }
+    function tJoinRole(hid, r) {
+      return (r == 'editors' || r == 'viewers')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([r, 'names', 'lastInv'])
+        && request.resource.data[r].hasAll(resource.data[r])
+        && request.resource.data[r].size() == resource.data[r].size() + 1
+        && me() in request.resource.data[r]
+        && !(me() in resource.data.get('admins', []))
+        && !(me() in resource.data.get('sups', []))
+        && !(me() in resource.data.get('editors', []))
+        && !(me() in resource.data.get('viewers', []))
+        && request.resource.data.get('names', {}).diff(resource.data.get('names', {})).affectedKeys().hasOnly([me()]);
+    }
+    function tJoinOk(hid) {
+      return signedIn()
+        && request.resource.data.get('lastInv', '') != ''
+        && exists(/databases/$(database)/documents/halaqat/$(hid)/invites/$(request.resource.data.lastInv))
+        && get(/databases/$(database)/documents/halaqat/$(hid)/invites/$(request.resource.data.lastInv)).data.get('exp', 9999999999999) > request.time.toMillis()
+        && tJoinRole(hid, get(/databases/$(database)/documents/halaqat/$(hid)/invites/$(request.resource.data.lastInv)).data.role);
+    }
+
+    match /meta/access {
+      allow get: if signedIn() && member();
+      allow create: if signedIn() && !hasAcc() && request.resource.data.admins == [me()];
+      allow update: if isAdmin() || joinOk();
+      allow delete: if isAdmin();
+    }
+    match /requests/{em} {
+      allow create, update: if signedIn() && em == me();
+      allow read, delete: if isAdmin() || (signedIn() && em == me());
+    }
     match /invites/{c} { allow get: if signedIn(); allow list, create, delete: if isAdmin(); }
     match /backups/{d} { allow read, write: if isAdmin(); }
-    match /app/{doc}   { allow read: if isViewer(); allow write: if isEditor(); }
+    match /app/{doc} { allow read: if isViewer(); allow write: if isEditor(); }
     match /weeks/{doc} { allow read: if isViewer(); allow write: if isEditor(); }
-    match /log/{doc}   { allow read: if isViewer(); allow create, update: if isEditor(); allow delete: if isAdmin(); }
+    match /log/{doc} { allow read: if isViewer(); allow create, update: if isEditor(); allow delete: if isAdmin(); }
     match /plans/{sid} { allow read: if isViewer(); allow write: if isAdmin() || isSup(); }
+
+    // New tenant access document. A signed-in user may check an unused slug,
+    // but once created only its members can read the membership document.
+    match /halaqat/{hid}/meta/access {
+      allow get: if signedIn() && (!tHasAcc(hid) || tMember(hid));
+      allow list: if false;
+      allow create: if signedIn() && !tHasAcc(hid) && request.resource.data.get('admins', []) == [me()];
+      allow update: if tAdmin(hid) || tJoinOk(hid);
+      allow delete: if tAdmin(hid);
+    }
+    match /halaqat/{hid}/requests/{em} {
+      allow create, update: if signedIn() && em == me();
+      allow get, delete: if tAdmin(hid) || (signedIn() && em == me());
+      allow list: if tAdmin(hid);
+    }
+    match /halaqat/{hid}/invites/{code} {
+      allow get: if signedIn();
+      allow list, create, delete: if tAdmin(hid);
+    }
+    match /halaqat/{hid}/backups/{doc} { allow read, write: if tAdmin(hid); }
+    match /halaqat/{hid}/app/{doc} { allow read: if tViewer(hid); allow write: if tEditor(hid); }
+    match /halaqat/{hid}/weeks/{doc} { allow read: if tViewer(hid); allow write: if tEditor(hid); }
+    match /halaqat/{hid}/log/{doc} {
+      allow read: if tViewer(hid);
+      allow create, update: if tEditor(hid);
+      allow delete: if tAdmin(hid);
+    }
+    match /halaqat/{hid}/plans/{sid} {
+      allow read: if tViewer(hid);
+      allow write: if tAdmin(hid) || tSup(hid);
+    }
+
+    // Registry metadata is visible to members of that tenant only.
+    match /registry/{hid} {
+      allow get: if signedIn() && tMember(hid);
+      allow list: if false;
+      allow create: if tAdmin(hid) && request.resource.data.get('admin', '') == me();
+      allow update: if tMember(hid)
+        && request.resource.data.admin == resource.data.admin
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'students', 'sups', 'last']);
+      allow delete: if false;
+    }
+
+    // Student/parent links are bearer tokens. Keep get-only public access;
+    // creation and mutation must belong to the same halaqa encoded in the document.
     match /portal/{tok} {
       allow get: if true;
       allow list: if false;
-      allow create: if isEditor() && request.resource.data.hid == 'wtd';
-      allow update: if isEditor() && request.resource.data.hid == resource.data.hid;
-      allow delete: if isEditor();
+      allow create: if request.resource.data.get('hid', '') != '' && tEditor(request.resource.data.hid);
+      allow update: if resource.data.get('hid', '') == request.resource.data.get('hid', '')
+        && tEditor(resource.data.hid);
+      allow delete: if tEditor(resource.data.get('hid', ''));
+    }
+
+    // Platform-wide informational settings are readable by signed-in users.
+    match /platform/{doc} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update, delete: if isAdmin();
     }
   }
 }
