@@ -628,6 +628,32 @@ R("""$('#'+p+'a1').value=ar(a1);$('#'+p+'s2').value=ss;$('#'+p+'a2').value=ar(sa
 R("""$('#ws1').value=ss;$('#wa1').value=ar(st0-QOFF[ss-1]+1);$('#ws2').value=es;$('#wa2').value=ar(en-QOFF[es-1]+1);info('w')""","""$('#ws1').value=ss;fillA('wa1',ss,ar(st0-QOFF[ss-1]+1));$('#ws2').value=es;fillA('wa2',es,ar(en-QOFF[es-1]+1));info('w')""")
 R("""document.body.appendChild(o);['n','r','w','v'].forEach(info);""","""document.body.appendChild(o);o.addEventListener('change',e=>{const m=/^([nrwv])s[12]$/.exec(e.target.id||'');if(!m)return;const p=m[1];['1','2'].forEach(k=>{const a=$('#'+p+'a'+k);if(a)fillA(p+'a'+k,$('#'+p+'s'+k).value,a.value)});info(p)});['n','r','w','v'].forEach(info);""")
 
+# ---------- الدخول برقم الجوال ----------
+R("async function authAct(a){","""const PHD='@phone.mthani.app';
+const phNorm=v=>{let d=toL(v||'').replace(/\\D/g,'');if(/^05\\d{8}$/.test(d))d='966'+d.slice(1);else if(/^5\\d{8}$/.test(d))d='966'+d;else if(/^00/.test(d))d=d.slice(2);return d};
+const loginId=v=>{v=(v||'').trim().toLowerCase();if(v.includes('@'))return v;const d=phNorm(v);return /^\\d{10,15}$/.test(d)?d+PHD:''};
+const isPhId=e=>/^\\d{10,15}@phone\\.mthani\\.app$/.test(e||'');
+const idTxt=e=>{const m=/^(\\d+)@phone\\.mthani\\.app$/.exec(e||'');return m?(m[1].startsWith('966')?'0'+m[1].slice(3):m[1]):e};
+async function authAct(a){""")
+R("""<label class="af">الإيميل<input type="email" id="aEm" autocomplete="username" inputmode="email" dir="ltr"></label>""","""<label class="af">رقم الجوال<input type="text" id="aEm" autocomplete="username" inputmode="tel" dir="ltr" placeholder="05xxxxxxxx"></label>""")
+R("""'كل معلم يدخل بإيميله.'""","""'كل معلم يدخل برقم جواله وكلمة مروره.'""")
+R("""if(a==='in'){if(!em)return aMsg('اكتب الإيميل');aMsg('جاري الدخول…',1);await FBA.signInWithEmailAndPassword(em.trim(),pw||'')}""","""if(a==='in'){const id=loginId(em);if(!id)return aMsg('اكتب رقم جوالك مثل ٠٥٠١٢٣٤٥٦٧');aMsg('جاري الدخول…',1);await FBA.signInWithEmailAndPassword(id,pw||'')}""")
+R("""else if(a==='up'){if(!em)return aMsg('اكتب الإيميل');""","""else if(a==='up'){const id=loginId(em);if(!id||!isPhId(id))return aMsg('اكتب رقم جوالك مثل ٠٥٠١٢٣٤٥٦٧');""")
+R("""const c=await FBA.createUserWithEmailAndPassword(em.trim(),pw);await c.user.sendEmailVerification();authUser=c.user;authView('verify')}""","""const c=await FBA.createUserWithEmailAndPassword(id,pw);authUser=c.user;fbRoute()}""")
+R("""else if(a==='reset'){if(!em)return aMsg('اكتب إيميلك فوق، ثم اضغط «نسيت كلمة المرور» مرة ثانية');await FBA.sendPasswordResetEmail(em.trim());""","""else if(a==='reset'){if(!em)return aMsg('اكتب رقم جوالك فوق، ثم اضغط «نسيت كلمة المرور» مرة ثانية');if(!em.includes('@'))return aMsg('الدخول برقم الجوال: إذا نسيت كلمة المرور كلّم مدير الحلقة');await FBA.sendPasswordResetEmail(em.trim());""")
+R("""if(!u.emailVerified)return authView('verify');""","""if(!u.emailVerified&&!isPhId((u.email||'').toLowerCase()))return authView('verify');""")
+R("""function authView(kind,extra){const u=authUser,em=u&&u.email?esc(u.email):'';""","""function authView(kind,extra){const u=authUser,em=u&&u.email?esc(idTxt(u.email)):'';""")
+R("""بـ <b dir="ltr">${esc(ME)}</b>""","""بـ <b dir="ltr">${esc(idTxt(ME))}</b>""")
+R("""<span class="mut" dir="ltr">${esc(q.email)}</span>""","""<span class="mut" dir="ltr">${esc(idTxt(q.email))}</span>""")
+R("""<span dir="ltr" class="mut" style="font-size:16px">${esc(e)}${e===ME""","""<span dir="ltr" class="mut" style="font-size:16px">${esc(idTxt(e))}${e===ME""")
+R("""${esc((A.names||{})[e]||e)}</option>`).join('')}</select><button class""","""${esc((A.names||{})[e]||idTxt(e))}</option>`).join('')}</select><button class""")
+R("""<input type="email" id="accEm" placeholder="إيميل المعلم الجديد" dir="ltr" autocomplete="off">""","""<input type="text" id="accEm" inputmode="tel" placeholder="جوال المعلم الجديد (٠٥…)" dir="ltr" autocomplete="off">""")
+R("""const e=($('#accEm').value||'').trim().toLowerCase(),r=$('#accR').value;if(!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(e)){toast('اكتب إيميل صحيح');return}await accSave(A=>{accRm(A,e);A[r+'s'].push(e)},'أُضيف '+e);return}""","""const e=loginId($('#accEm').value),r=$('#accR').value;if(!e||(!isPhId(e)&&!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(e))){toast('اكتب رقم جوال صحيح');return}await accSave(A=>{accRm(A,e);A[r+'s'].push(e)},'أُضيف '+idTxt(e));return}""")
+R("""أضف إيميل كل معلم، ويسوي هو حساب بنفس الإيميل من صفحة الدخول.""","""أضف رقم جوال كل معلم، ويسوي هو حساب بنفس الرقم من صفحة الدخول.""")
+R("""يسوي حساب بإيميله ويرسل طلب انضمام""","""يسوي حساب برقم جواله ويرسل طلب انضمام""")
+R("""'auth/invalid-email':'الإيميل غير صحيح','auth/user-not-found':'ما فيه حساب بهذا الإيميل'""","""'auth/invalid-email':'الرقم غير صحيح','auth/user-not-found':'ما فيه حساب بهذا الرقم'""")
+R("""'auth/invalid-credential':'الإيميل أو كلمة المرور غلط','auth/invalid-login-credentials':'الإيميل أو كلمة المرور غلط','auth/email-already-in-use':'فيه حساب بهذا الإيميل، سجّل دخول'""","""'auth/invalid-credential':'الجوال أو كلمة المرور غلط','auth/invalid-login-credentials':'الجوال أو كلمة المرور غلط','auth/email-already-in-use':'فيه حساب بهذا الرقم، سجّل دخول'""")
+
 # اتجاه الأرقام: عزل التواريخ والعدّادات (LTR) في عناصر الواجهة فقط (لا النصوص المصدَّرة)
 import re as _re
 _fm=r"fmt\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)"
