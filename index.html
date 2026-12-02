@@ -1770,7 +1770,7 @@ const FB={"apiKey":"AIzaSyCf0Nt_GVc7Cb2g6DmeDh8ZIBCMgoKFLp4","authDomain":"almth
 const HIDV0=(()=>{if(new URLSearchParams(location.search).has('new'))return 'wtd';const ok=x=>!!x&&/^[a-z0-9][a-z0-9-]{2,29}$/.test(x),q=new URLSearchParams(location.search).get('h');
  if(ok(q)){try{localStorage.setItem('msh-hid',q)}catch(e){}return q}try{const v=localStorage.getItem('msh-hid');if(ok(v))return v}catch(e){}return 'wtd'})();
 const HIDV=HIDV0;
-const NEWH=new URLSearchParams(location.search).has('new');const INV=(new URLSearchParams(location.search).get('inv')||'').replace(/[^a-z0-9]/gi,'').slice(0,40);let INVD=null;
+const NEWH=false; // Keep self-service tenant creation disabled until platform-owner approval is configured.const INV=(new URLSearchParams(location.search).get('inv')||'').replace(/[^a-z0-9]/gi,'').slice(0,40);let INVD=null;
 const HP=p=>HIDV==='wtd'?p:'halaqat/'+HIDV+'/'+p;
 let REQS=[];let FBA=null,FBS=null,ACC=null,ROLE=null,AUTHV=null,authUser,fbStarted=false,CFGX=true;
 const isFB=()=>!!FB&&fbStarted;let FBDBG='';
@@ -1854,7 +1854,6 @@ async function fbRoute(){const u=authUser;
  if(fbStarted){if(!u)location.reload();return}
  if(!u)return authView('login');
  if(!u.emailVerified&&!isPhId((u.email||'').toLowerCase()))return authView('verify');
- if(NEWH)return authView('newh');
  authView('loading','جاري التحقق من صلاحيتك…');try{await tmo(u.getIdToken(true),15000,'timeout')}catch(e){}let a;try{a=await tmo(FBS.doc(HP('meta/access')).get(),20000,'timeout')}catch(e){if(e&&e.code==='permission-denied'){try{await tmo(FBS.doc(HP('requests/'+u.email.toLowerCase())).get(),15000,'timeout');a={exists:true,data:()=>({admins:[],editors:[],viewers:[]})}}catch(x){}}if(!a){FBDBG=(e&&(e.code||e.message))||'';if(e&&e.code==='timeout')return authView('error','ما قدرت أوصل لقاعدة البيانات. تأكد إنك أنشأت Firestore Database من رابط الخطوة الخامسة، وإن الإنترنت شغال، وبعدها حدّث الصفحة.');return authView('error',e&&e.code==='permission-denied'?'قاعدة البيانات مقفلة: تأكد إن «قواعد الحماية» انلصقت في Firestore ثم Rules واضغطت Publish، وبعدها حدّث الصفحة.':'تأكد من الإنترنت وحدّث الصفحة.')}}
  const em=u.email.toLowerCase();if(!a.exists)return authView(HIDV==='wtd'?'first':'nohalaqa');
  ACC=a.data();ROLE=(ACC.admins||[]).includes(em)?'admin':(ACC.sups||[]).includes(em)?'sup':(ACC.editors||[]).includes(em)?'editor':(ACC.viewers||[]).includes(em)?'viewer':null;
