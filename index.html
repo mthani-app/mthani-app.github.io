@@ -557,7 +557,7 @@ function vStats(){const {rows,sessCount,weekPct}=calc();
  let h=termSel()+'<h1>إحصائيات الحضور</h1>'+alertsBox(true)+'<div class="filters" style="margin-top:12px">';
  h+=`<select id="fW" aria-label="الأسبوع"><option value="all">كل الأسابيع</option>${Array.from({length:NW()},(_,i)=>`<option value="${i+1}"${ui.stW==i+1?' selected':''}>الأسبوع ${i+1}${isHol(i+1)?' (إجازة)':''}</option>`).join('')}</select>`;
  h+=`<select id="fP" aria-label="البرنامج"><option value="all">كل البرامج</option>${S.cfg.programs.map(p=>`<option value="${esc(p.id)}"${ui.stP===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>`;
- h+=`<select id="fB" aria-label="الحلقة"><option value="all">كل الحلقات</option>${S.cfg.batches.map(b=>`<option value="${esc(b.id)}"${ui.stB===b.id?' selected':''}>${esc(b.name)}</option>`).join('')}</select>`;
+ h+=`<select id="fB" aria-label="الحلقة"><option value="all">كل الحلقات</option>${visibleBatches().map(b=>`<option value="${esc(b.id)}"${ui.stB===b.id?' selected':''}>${esc(b.name)}</option>`).join('')}</select>`;
  h+=`<div class="acts"><button class="btn" data-mrep="1">التقرير الشهري</button><button class="btn g s" data-act="expstats">صورة / بي دي إف</button><button class="btn g" data-act="expterm">تقرير الفصل</button><button class="btn g" data-act="xlsx">إكسل</button></div></div>`;
  h+=`<div class="kpis"><div class="kpi"><b>${pctT(T.n?T.att/T.n:null)}</b>نسبة الحضور</div><div class="kpi"><b>${sessCount}</b>يوم مسجّل</div><div class="kpi"><b>${rows.length?Math.round(T.pts/rows.length):0}</b>متوسط النقاط للطالب</div><div class="kpi"><b style="font-size:26px;line-height:1.5">${top?esc(top.s.name):'—'}</b>الأعلى نقاطاً${top?' ('+top.pts+')':''}</div></div>`;
  h+=insBox(X);if(!T.n)h+='<div class="empty">لا يوجد تحضير مسجّل لهذا الاختيار بعد.</div>';
@@ -580,9 +580,9 @@ function vStats(){const {rows,sessCount,weekPct}=calc();
  h+=vCal();return h+'<p class="mut">نسبة الحضور = (بشماغ + حاضر + متأخر) ÷ كل الحالات المسجّلة، بدون أيام وأسابيع الإجازة. «سمّع» = عدد مرات التسميع من عدد مرات تسجيله. النقاط تُحسب بالقيم الحالية في الإعدادات، والإضافية تظهر فقط عند اختيار «كل البرامج».</p>'}
 
 function vStudents(){const act=AS(),arch=visibleStudents().filter(s=>s.arch),teacher=isFB()&&ROLE==='editor';
- let h=`<h1>الطلاب (${act.length})</h1>${isFB()?'<div class="acts" style="margin-top:8px"><button class="btn g s" data-stucards="1">حسابات الطلاب</button></div>':''}${tNBox()}<div class="acts" style="margin-top:8px;align-items:center"><span class="mut">الترتيب:</span><div class="tseg">${[['batch','حسب الإضافة'],['name','أبجدي'],['custom','ترتيب الحلقة']].map(([k,l])=>`<button class="${(S.cfg.sort||'batch')===k?'on':''}" data-sort="${k}"${readOnly?' disabled':''}>${l}</button>`).join('')}</div></div>${(S.cfg.sort==='custom'&&!readOnly)?'<p class="mut" style="margin:6px 0 0">رتّبهم بالأسهم ▲▼ بنفس ترتيب جلوسهم، ويطلعون كذا في التحضير.</p>':''}`;
+ let h=`<h1>الطلاب (${act.length})</h1>${isFB()?'<div class="acts" style="margin-top:8px"><button class="btn g s" data-stucards="1">حسابات الطلاب</button></div>':''}${tNBox()}<div class="acts" style="margin-top:8px;align-items:center"><span class="mut">الترتيب:</span><div class="tseg">${[['batch','حسب الإضافة'],['name','أبجدي'],['custom','ترتيب الحلقة']].map(([k,l])=>`<button class="${(S.cfg.sort||'batch')===k?'on':''}" data-sort="${k}"${readOnly||teacher?' disabled':''}>${l}</button>`).join('')}</div></div>${(S.cfg.sort==='custom'&&!readOnly)?'<p class="mut" style="margin:6px 0 0">رتّبهم بالأسهم ▲▼ بنفس ترتيب جلوسهم، ويطلعون كذا في التحضير.</p>':''}`;
  if(!readOnly){h+=`<form class="form edit" id="addSt" style="margin-top:14px"><input type="text" id="stName" placeholder="اسم الطالب" autocomplete="off"><select id="stB">${visibleBatches().map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn">إضافة</button></form>
- <details class="edit"><summary>إضافة عدة أسماء حلقة واحدة</summary><textarea id="bulk" placeholder="اسم في كل سطر"></textarea><div class="acts" style="margin-top:8px"><select id="bulkB" style="max-width:220px">${S.cfg.batches.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn" data-act="bulk">إضافة الكل</button></div></details>`}
+ <details class="edit"><summary>إضافة عدة أسماء حلقة واحدة</summary><textarea id="bulk" placeholder="اسم في كل سطر"></textarea><div class="acts" style="margin-top:8px"><select id="bulkB" style="max-width:220px">${visibleBatches().map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn" data-act="bulk">إضافة الكل</button></div></details>`}
  grouped(act).forEach(g=>{
   h+=`<div class="grp"><h3>${esc(g.b.name)} <span class="mut">(${g.items.length})</span></h3>`;
   if(!g.items.length)h+='<div class="mut" style="padding:8px 0">لا يوجد طلاب في هذه الحلقة.</div>';
@@ -1415,7 +1415,7 @@ function parseSheet(ws,X){if(!ws||!ws['!ref'])return null;const R=X.utils.decode
   else if(lab&&has)warn.push('عمود غير معروف: '+cell(1,c));
   if(key)cols.push({c,w:wi+1,key,has})}
  return {cols,names,cell,warn}}
-async function importXlsx(file){toast('جاري قراءة الملف…');
+async function importXlsx(file){if(isFB()&&ROLE==='editor'){toast('استيراد ملفات التحضير متاح للمدير فقط حالياً');return}toast('جاري قراءة الملف…');
  try{await loadLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',()=>window.XLSX)}catch(e){toast('تعذّر تحميل أداة إكسل');return}
  let wb;try{wb=window.XLSX.read(await file.arrayBuffer(),{type:'array'})}catch(e){toast('تعذّر قراءة الملف');return}
  const X=window.XLSX;let P=null,sheet='';for(const nm of wb.SheetNames){const p=parseSheet(wb.Sheets[nm],X);if(p&&p.cols.some(c=>c.has)){P=p;sheet=nm;break}}
