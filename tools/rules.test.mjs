@@ -154,13 +154,12 @@ test('الانضمام بدعوة: الحلقة تجي من الدعوة فقط'
     await setDoc(doc(c.firestore(), 'invites/inv1'), { role: 'editors', b: 'h1', exp: Date.now() + 864e5 });
     await setDoc(doc(c.firestore(), 'invites/inv2'), { role: 'editors', exp: Date.now() + 864e5 });
   });
-  const join = (em, inv, hal) => {
-    const d = ctx(em);
-    return env.withSecurityRulesDisabled(async c => (await getDoc(doc(c.firestore(), 'meta/access'))).data()).then(a => {
-      a.editors = [...a.editors, em]; a.names = { ...(a.names || {}), [em]: 'x' }; a.lastInv = inv;
-      if (hal) a.hal = { ...a.hal, [em]: hal };
-      return setDoc(doc(d, 'meta/access'), a);
-    });
+  const join = async (em, inv, hal) => {
+    let a;
+    await env.withSecurityRulesDisabled(async c => { a = (await getDoc(doc(c.firestore(), 'meta/access'))).data(); });
+    a.editors = [...a.editors, em]; a.names = { ...(a.names || {}), [em]: 'x' }; a.lastInv = inv;
+    if (hal) a.hal = { ...a.hal, [em]: hal };
+    return setDoc(doc(ctx(em), 'meta/access'), a);
   };
   await assertFails(join('new1@x.com', 'inv1', ['h2']));
   await assertFails(join('new1@x.com', 'inv2', ['h1']));
