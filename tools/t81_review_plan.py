@@ -37,7 +37,8 @@ async def main():
         # البوابة
         await A.goto(U + '#students'); await A.wait_for_timeout(500); await A.click('[data-prof] >> nth=0'); await A.wait_for_timeout(500)
         t = await A.inner_text('.ov')
-        chk('profile shows review plan', 'خطة المراجعة' in t and 'خطة الحفظ' in t)
+        chk('review inside memorization plan', 'خطة الحفظ' in t and 'المراجعة' in t and 'خطة المراجعة' not in t and t.index('خطة الحفظ') < t.index('مراجعة اليوم'), t[:600])
+        chk('review has no tathbeet', t.count('التثبيت') <= 1, t.count('التثبيت'))
         await A.click('.ov [data-x="smake"]'); await A.wait_for_timeout(2500)
         d = json.loads(await A.evaluate("localStorage.getItem('MOCKFS')"))
         tok = [x.get('portal') for k in d if k.endswith('/app/students') for x in d[k]['list'] if x.get('portal')]
@@ -46,7 +47,7 @@ async def main():
             Q = await c.new_page(); Q.on('pageerror', lambda e: errs.append('Q ' + str(e)))
             await Q.goto(U + '#p-' + tok[0]); await Q.wait_for_timeout(2500)
             t = await Q.inner_text('body')
-            chk('portal shows both plans', 'خطة الحفظ' in t and 'خطة المراجعة' in t, t[:400])
+            chk('portal: review inside plan', 'خطة الحفظ' in t and 'مراجعة اليوم' in t and 'خطة المراجعة' not in t, t[:400])
         chk('no js errors', not errs, errs)
         print('errs', errs); await b.close()
     print('ALL OK' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
