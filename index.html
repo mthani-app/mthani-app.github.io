@@ -596,7 +596,8 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
   const saveTr = () => persist('app/trash', () => ({ list: (S.trash || []).filter(x => Date.now() - x.t < 30 * 864e5) }));
 
   /* ---------- فصل الحلقات: كل حلقة لها مستنداتها في bt/{حلقة}/، والمعلم ما يقرأ إلا حلقته (القواعد تفرض هذا) ---------- */
-  let SHD = false,
+  let SHDI = null,
+    SHD = false,
     SHSIG = '';
   const SKF = ['rec', 'tas', 'notes', 'hz'],
     SB = {},
@@ -4905,6 +4906,7 @@ window.__shd = () =>
       '</div>' +
       vAccount() +
       vHalaqa() +
+      legacyBox() +
       '<h2>النقاط العامة</h2><div class="ptsg">';
     ST.forEach(x => {
       h += `<label><span><span class="dot" style="--c:${x.hex};display:inline-block"></span> ${x.l}</span><input type="text" value="${ar(+P()[x.k] || 0)}" data-pt="${x.k}"${d}></label>`;
@@ -6185,6 +6187,9 @@ window.__shd = () =>
     }
     if (local && D.act && (await saSettingsClick(D))) return;
     switch (D.act) {
+      case 'dellegacy':
+        await delLegacy();
+        break;
       case 'unlock':
         week(n).open = Date.now() + 2 * 36e5;
         saveWk(n);
@@ -8344,6 +8349,7 @@ window.__shd = () =>
     try {
       const x = await tmo(FBS.doc(HP('app/shard')).get(), 15000, 'timeout');
       SHD = !!x.exists;
+      SHDI = x.exists ? x.data() || {} : null;
     } catch (e) {}
     SHSIG = accSig(ACC);
     if (SHD) {
@@ -8795,6 +8801,48 @@ window.__shd = () =>
       );
   }
   /* ترحيل لمرة واحدة: المدير ينسخ البيانات الحالية إلى مستندات الحلقات. القديمة تبقى كما هي (يقرأها المدير والمشرف فقط) */
+  /* البيانات القديمة قبل فصل الحلقات: تبقى احتياط، والمدير يحذفها بعد أسبوعين من الفصل */
+  const LEGACY_WAIT = 14 * 864e5;
+  function legacyBox() {
+    if (!isFB() || ROLE !== 'admin' || !SHD || !SHDI || !SHDI.t || SHDI.legacyDel) return '';
+    const left = SHDI.t + LEGACY_WAIT - Date.now();
+    let h = '<h2>البيانات القديمة قبل فصل الحلقات</h2>';
+    if (left > 0)
+      return (
+        h +
+        `<p class="mut">نسخة البيانات قبل الفصل محفوظة كاحتياط، ويقرأها المدير والمشرف بس. تقدر تحذفها بعد ${hfull(new Date(SHDI.t + LEGACY_WAIT))} لما تتأكد إن كل شي تمام.</p>`
+      );
+    return (
+      h +
+      '<p class="mut">صار لها أكثر من أسبوعين. إذا كل شي تمام احذفها، وتبقى عندك النسخ السحابية.</p><div class="acts"><button class="btn dg s" data-act="dellegacy">حذف البيانات القديمة</button></div>'
+    );
+  }
+  async function delLegacy() {
+    if (!isFB() || ROLE !== 'admin' || !SHD || !SHDI || Date.now() - SHDI.t < LEGACY_WAIT) return;
+    if (!(await ask('حذف نسخة البيانات القديمة (قبل فصل الحلقات)؟ بيانات الحلقات الحالية ما تتأثر، والنسخ السحابية تبقى.', 'حذف'))) return;
+    toast('جاري الحذف…');
+    try {
+      await cloudBackup(true);
+      const del = [];
+      ['app/students', 'app/bonus', 'app/cases', 'app/trash'].forEach(p => del.push(FBS.doc(HP(p))));
+      (await FBS.collection(HP('weeks')).get()).docs.forEach(d => del.push(d.ref));
+      (await FBS.collection(HP('plans')).get()).docs.forEach(d => {
+        if (d.id !== '_cfg') del.push(d.ref);
+      });
+      for (let i = 0; i < del.length; i += 400) {
+        const bt = FBS.batch();
+        del.slice(i, i + 400).forEach(r => bt.delete(r));
+        await bt.commit();
+      }
+      SHDI = Object.assign({}, SHDI, { legacyDel: Date.now() });
+      await FBS.doc(HP('app/shard')).set(SHDI);
+      log('حذف البيانات القديمة قبل فصل الحلقات (' + del.length + ' مستند)');
+      toast('انحذفت');
+      render();
+    } catch (e) {
+      toast('تعذّر الحذف');
+    }
+  }
   async function shardMigrate() {
     if (SHD || ROLE !== 'admin' || !isFB() || shardMigrate.on) return;
     shardMigrate.on = 1;
