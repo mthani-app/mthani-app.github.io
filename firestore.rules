@@ -18,16 +18,40 @@ service cloud.firestore {
       && me() in request.resource.data[r]
       && !(me() in resource.data.admins) && !(me() in resource.data.get('sups', [])) && !(me() in resource.data.editors) && !(me() in resource.data.viewers)
       && request.resource.data.get('names', {}).diff(resource.data.get('names', {})).affectedKeys().hasOnly([me()]); }
+    // فصل الحلقات: بعد وجود app/shard ما يقرأ المعلم إلا مستندات حلقته في bt/{حلقته}/
+    function migrated() { return exists(/databases/$(database)/documents/app/shard); }
+    function legacyR() { return isAdmin() || isSup() || (isViewer() && !migrated()); }
+    function legacyW() { return isAdmin() || isSup() || (isEditor() && !migrated()); }
+    function myHal() { return acc().get('hal', {}).get(me(), []); }
+    function allB() { return isAdmin() || isSup() || myHal().size() == 0; }
+    function rB(b) { return isViewer() && (allB() || b in myHal()); }
+    function wB(b) { return isEditor() && (allB() || b in myHal()); }
+    function noStu() { return !request.resource.data.keys().hasAny(['rec', 'tas', 'notes', 'hz']); }
     function joinOk() { return signedIn() && request.resource.data.get('lastInv', '') != '' && exists(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)) && get(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)).data.get('exp', 9999999999999) > request.time.toMillis() && joinRole(get(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)).data.role); }
 
     match /meta/access { allow get: if signedIn() && member(); allow create: if signedIn() && !hasAcc() && request.resource.data.admins == [me()]; allow update: if isAdmin() || joinOk(); allow delete: if isAdmin(); }
     match /requests/{em} { allow create, update: if signedIn() && em == me(); allow read, delete: if isAdmin() || (signedIn() && em == me()); }
     match /invites/{c} { allow get: if signedIn(); allow list, create, delete: if isAdmin(); }
     match /backups/{d} { allow read, write: if isAdmin(); }
-    match /app/{doc}   { allow read: if isViewer(); allow write: if isEditor(); }
-    match /weeks/{doc} { allow read: if isViewer(); allow write: if isEditor(); }
-    match /log/{doc}   { allow read: if isViewer(); allow create, update: if isEditor(); allow delete: if isAdmin(); }
-    match /plans/{sid} { allow read: if isViewer(); allow write: if isAdmin() || isSup(); }
+    match /app/{doc} {
+      allow read: if isViewer() && (doc == 'config' || doc == 'brand' || doc == 'shard');
+      allow read: if legacyR();
+      allow write: if isEditor() && (doc == 'config' || doc == 'brand');
+      allow write: if isAdmin() && doc == 'shard';
+      allow write: if legacyW() && doc != 'shard';
+    }
+    match /weeks/{doc} { allow read: if legacyR(); allow write: if legacyW(); }
+    match /wks/{doc}   { allow read: if isViewer(); allow create, update: if isEditor() && noStu(); allow delete: if isEditor(); }
+    match /log/{doc} {
+      allow read: if legacyR();
+      allow get: if isViewer() && (resource == null || resource.data.get('uid', '') == request.auth.uid);
+      allow create, update: if legacyW() || (isEditor() && request.resource.data.get('uid', '') == request.auth.uid && (resource == null || resource.data.get('uid', '') == request.auth.uid));
+      allow delete: if isAdmin();
+    }
+    match /plans/{sid} { allow read: if legacyR(); allow get: if sid == '_cfg' && isViewer(); allow write: if isAdmin() || isSup(); }
+    match /bt/{b}/app/{d}   { allow read: if rB(b); allow write: if wB(b); }
+    match /bt/{b}/weeks/{w} { allow read: if rB(b); allow write: if wB(b); }
+    match /bt/{b}/plans/{p} { allow read: if rB(b); allow write: if isAdmin() || isSup(); }
     match /portal/{tok} {
       allow get: if true;
       allow list: if false;
