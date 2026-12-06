@@ -2634,17 +2634,25 @@ window.__shd = () =>
     toast('تم الدمج، انتقل ' + c + ' تحضير');
     drawProfile(true);
   }
+  // يقسم الخيارات بالفاصلة العربية أو الإنجليزية، ويشيل الفاضي والمكرر
+  const fOpts = v => [...new Set(String(v || '').split(/[،,\n]/).map(x => x.trim()).filter(Boolean))].slice(0, 20);
+  function fldInput(fd, v, ro) {
+    if (!Array.isArray(fd.opts)) return `<input type="text" data-fld="${esc(fd.id)}" value="${esc(v)}"${ro}>`;
+    const L = fd.opts.concat(v && !fd.opts.includes(v) ? [v] : []);
+    return `<select data-fld="${esc(fd.id)}"${ro}><option value="">—</option>${L.map(o => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  }
   function fieldsBox() {
     const F = S.cfg.fields || [],
       d = readOnly ? ' disabled' : '';
     let h =
       '<h2>بيانات إضافية للطلاب</h2><p class="mut" style="margin:0 0 6px">خانات تضيفها لكل الطلاب مثل الحي أو المدرسة أو تاريخ الميلاد. تظهر في ملف الطالب وفي ملف الإكسل.</p>';
     F.forEach(x => {
-      h += `<div class="srow trow"><input type="text" value="${esc(x.name)}" data-fren="${esc(x.id)}" aria-label="اسم الخانة"${d}>${readOnly ? '' : `<button class="btn dg s" data-fdel="${esc(x.id)}">حذف</button>`}<span></span></div>`;
+      const ch = Array.isArray(x.opts);
+      h += `<div class="srow trow"><input type="text" value="${esc(x.name)}" data-fren="${esc(x.id)}" aria-label="اسم الخانة"${d}>${ch ? `<input type="text" value="${esc(x.opts.join('، '))}" data-fopt="${esc(x.id)}" aria-label="الخيارات" placeholder="الخيارات مفصولة بفاصلة"${d}>` : '<span class="mut">نوعها: كتابة</span>'}${readOnly ? '' : `<button class="btn dg s" data-fdel="${esc(x.id)}">حذف</button>`}</div>`;
     });
     if (!readOnly)
       h +=
-        '<div class="form" style="grid-template-columns:minmax(0,1fr) auto;margin-top:6px"><input type="text" id="fNew" placeholder="اسم خانة جديدة، مثلاً: الحي"><button class="btn" data-fadd="1">إضافة</button></div>';
+        '<div class="form" style="grid-template-columns:minmax(0,1fr) 130px minmax(0,1fr) auto;margin-top:6px"><input type="text" id="fNew" placeholder="اسم خانة جديدة، مثلاً: مسجّل بالباص"><select id="fType" aria-label="نوع الخانة"><option value="t">كتابة</option><option value="c">خيارات</option></select><input type="text" id="fOpts" placeholder="الخيارات، مثلاً: نعم، لا" aria-label="الخيارات"><button class="btn" data-fadd="1">إضافة</button></div><p class="mut">نوع «خيارات» يطلع في ملف الطالب قائمة تختار منها بدل الكتابة. اكتب الخيارات مفصولة بفاصلة، ولو تركتها فاضية تصير «نعم، لا».</p>';
     return h;
   }
   function snoteHTML(n, s) {
@@ -2938,7 +2946,9 @@ window.__shd = () =>
       const i = $('#fNew'),
         v = i.value.trim();
       if (!v) return;
-      S.cfg.fields = (S.cfg.fields || []).concat({ id: uid(), name: v });
+      const isC = ($('#fType') || {}).value === 'c',
+        ops = fOpts(($('#fOpts') || {}).value || '');
+      S.cfg.fields = (S.cfg.fields || []).concat(isC ? { id: uid(), name: v, opts: ops.length ? ops : ['نعم', 'لا'] } : { id: uid(), name: v });
       saveCfg();
       log('خانة جديدة للطلاب: ' + v);
       render();
@@ -2970,6 +2980,16 @@ window.__shd = () =>
       else delete w.snote[t.dataset.snote];
       saveWk(n);
       log('ملاحظة يوم: ' + (v || 'مسح'));
+      return;
+    }
+    if (t.dataset.fopt) {
+      const x = (S.cfg.fields || []).find(y => y.id === t.dataset.fopt),
+        ops = fOpts(t.value);
+      if (x && ops.length) {
+        x.opts = ops;
+        saveCfg();
+        log('خيارات خانة ' + x.name + ': ' + ops.join('، '));
+      } else render();
       return;
     }
     if (t.dataset.fren) {
@@ -5005,7 +5025,7 @@ window.__shd = () =>
     }
     h += `<div class="kpis"><div class="kpi"><b>${pctT(r.pct)}</b>نسبة الحضور</div><div class="kpi"><b>${num((r.ap || 0) + (r.tp || 0))}</b>نقاط الحضور والتسميع</div><div class="kpi"><b>${sgn(r.bp || 0)}</b>نقاط إضافية</div><div class="kpi"><b>${num(r.pts || 0)}</b>المجموع</div></div>
  <div class="sum">${ST.map(x => `<span class="pill" style="--c:${x.hex};background:var(--card)"><span class="dot"></span>${x.l}: ${r[x.k] || 0}</span>`).join('')}${TAS.map(x => `<span class="pill" style="--c:${x.hex};background:var(--card)"><span class="dot"></span>${x.l}: ${r['t' + x.k] || 0}</span>`).join('')}</div>
- <h2>ولي الأمر والملاحظات</h2><div class="form" style="grid-template-columns:minmax(0,1fr)">${(S.cfg.fields || []).map(fd => `<label class="af">${esc(fd.name)}<input type="text" data-fld="${esc(fd.id)}" value="${esc((st.f || {})[fd.id] || '')}"${ro}></label>`).join('')}<input type="text" id="pPhone" inputmode="tel" placeholder="جوال ولي الأمر، مثلاً ٠٥٠٠٠٠٠٠٠٠" value="${esc(ar(st.phone || ''))}" aria-label="جوال ولي الأمر"${ro}><textarea id="pNote" style="min-height:80px" placeholder="ملاحظات عامة: يحتاج متابعة في الحفظ، ظرف عائلي…" aria-label="ملاحظات عامة"${ro}>${esc(st.note || '')}</textarea></div>
+ <h2>ولي الأمر والملاحظات</h2><div class="form" style="grid-template-columns:minmax(0,1fr)">${(S.cfg.fields || []).map(fd => `<label class="af">${esc(fd.name)}${fldInput(fd, (st.f || {})[fd.id] || '', ro)}</label>`).join('')}<input type="text" id="pPhone" inputmode="tel" placeholder="جوال ولي الأمر، مثلاً ٠٥٠٠٠٠٠٠٠٠" value="${esc(ar(st.phone || ''))}" aria-label="جوال ولي الأمر"${ro}><textarea id="pNote" style="min-height:80px" placeholder="ملاحظات عامة: يحتاج متابعة في الحفظ، ظرف عائلي…" aria-label="ملاحظات عامة"${ro}>${esc(st.note || '')}</textarea></div>
  <div class="acts" style="margin-top:8px">${readOnly ? '' : '<button class="btn" data-x="saveinfo">حفظ</button>'}<button class="btn g" data-x="msg">رسالة لولي الأمر</button></div><div id="msgBox"></div>${planBox(st)}${hzProfile(st)}${portalBox(st)}${readOnly ? '' : mergeBox(st)}
  <h2>السجل أسبوعاً بأسبوع</h2>`;
     for (let n = NW(); n >= 1; n--) {
