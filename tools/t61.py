@@ -13,10 +13,10 @@ async def main():
     P=await c.new_page();await P.goto(U);await P.evaluate("()=>{localStorage.clear();localStorage.setItem('MOCKAUTH',JSON.stringify({'a@x.com':{pw:'123456',verified:true},'s@x.com':{pw:'123456',verified:true},'t@x.com':{pw:'123456',verified:true}}))}");await P.close()
     A=await login(c,'a@x.com',errs);await A.click('[data-au="claim"]');await A.wait_for_timeout(2000)
     await A.goto(U+'#students');await A.wait_for_timeout(400);await A.fill('#stName','طالب');await A.press('#stName','Enter');await A.wait_for_timeout(1500)
-    # old-style supervisor: editor without halaqa + a teacher with halaqa
-    await A.evaluate("()=>{const d=JSON.parse(localStorage.getItem('MOCKFS'));d['meta/access'].editors=['s@x.com','t@x.com'];d['meta/access'].hal={'t@x.com':['h1']};localStorage.setItem('MOCKFS',JSON.stringify(d))}")
+    # supervisor + a teacher with halaqa + a teacher without halaqa (must NOT be promoted to supervisor anymore)
+    await A.evaluate("()=>{const d=JSON.parse(localStorage.getItem('MOCKFS'));d['meta/access'].sups=['s@x.com'];d['meta/access'].editors=['t@x.com','n0@x.com'];d['meta/access'].hal={'t@x.com':['h1']};localStorage.setItem('MOCKFS',JSON.stringify(d))}")
     await A.reload();await A.wait_for_timeout(3500)
-    acc=json.loads(await A.evaluate("localStorage.getItem('MOCKFS')"))['meta/access'];print('after migration: sups',acc.get('sups'),'editors',acc.get('editors'))
+    acc=json.loads(await A.evaluate("localStorage.getItem('MOCKFS')"))['meta/access'];print('no auto-promotion: sups',acc.get('sups'),'editors',acc.get('editors'));assert acc.get('sups')==['s@x.com'] and 'n0@x.com' in acc.get('editors'),'editor without halaqa was promoted'
     await A.goto(U+'#settings');await A.wait_for_timeout(800);print('roles shown:',[await A.locator(f'[data-accrole="{e}"]').input_value() for e in ['s@x.com','t@x.com']])
     await A.click('[data-au="out"]');await A.wait_for_timeout(1000)
     S=await login(c,'s@x.com',errs);await S.goto(U+'#settings');await S.wait_for_timeout(800);t=await S.inner_text('main');print('sup settings lite:','النقاط العامة' not in t, '| role label:', 'مشرف' in t)

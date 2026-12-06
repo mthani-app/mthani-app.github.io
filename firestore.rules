@@ -11,8 +11,10 @@ service cloud.firestore {
     function isEditor() { return isAdmin() || isSup() || (signedIn() && hasAcc() && me() in acc().editors); }
     function isViewer() { return isEditor() || (signedIn() && hasAcc() && me() in acc().viewers); }
     function member() { return resource == null || me() in resource.data.admins || me() in resource.data.get('sups', []) || me() in resource.data.editors || me() in resource.data.viewers; }
-    function joinRole(r) { return (r == 'editors' || r == 'viewers')
-      && request.resource.data.diff(resource.data).affectedKeys().hasOnly([r, 'names', 'lastInv'])
+    function joinRole(inv) { let r = inv.role; return (r == 'editors' || r == 'viewers')
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly([r, 'names', 'lastInv', 'hal'])
+      && request.resource.data.get('hal', {}).diff(resource.data.get('hal', {})).affectedKeys().hasOnly([me()])
+      && (!(me() in request.resource.data.get('hal', {})) || (inv.get('b', '') != '' && request.resource.data.hal[me()] == [inv.get('b', '')]))
       && request.resource.data[r].hasAll(resource.data[r])
       && request.resource.data[r].size() == resource.data[r].size() + 1
       && me() in request.resource.data[r]
@@ -23,11 +25,12 @@ service cloud.firestore {
     function legacyR() { return isAdmin() || isSup() || (isViewer() && !migrated()); }
     function legacyW() { return isAdmin() || isSup() || (isEditor() && !migrated()); }
     function myHal() { return acc().get('hal', {}).get(me(), []); }
-    function allB() { return isAdmin() || isSup() || myHal().size() == 0; }
+    // المعلم بدون حلقة ما يشوف شي، والاطلاع فقط بدون حلقة يشوف الكل
+    function allB() { return isAdmin() || isSup() || (myHal().size() == 0 && !(me() in acc().editors)); }
     function rB(b) { return isViewer() && (allB() || b in myHal()); }
     function wB(b) { return isEditor() && (allB() || b in myHal()); }
     function noStu() { return !request.resource.data.keys().hasAny(['rec', 'tas', 'notes', 'hz']); }
-    function joinOk() { return signedIn() && request.resource.data.get('lastInv', '') != '' && exists(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)) && get(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)).data.get('exp', 9999999999999) > request.time.toMillis() && joinRole(get(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)).data.role); }
+    function joinOk() { return signedIn() && request.resource.data.get('lastInv', '') != '' && exists(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)) && get(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)).data.get('exp', 9999999999999) > request.time.toMillis() && joinRole(get(/databases/$(database)/documents/invites/$(request.resource.data.lastInv)).data); }
 
     match /meta/access { allow get: if signedIn() && member(); allow create: if signedIn() && !hasAcc() && request.resource.data.admins == [me()]; allow update: if isAdmin() || joinOk(); allow delete: if isAdmin(); }
     match /requests/{em} { allow create, update: if signedIn() && em == me(); allow read, delete: if isAdmin() || (signedIn() && em == me()); }
@@ -36,12 +39,19 @@ service cloud.firestore {
     match /app/{doc} {
       allow read: if isViewer() && (doc == 'config' || doc == 'brand' || doc == 'shard');
       allow read: if legacyR();
-      allow write: if isEditor() && (doc == 'config' || doc == 'brand');
+      allow write: if (isAdmin() || isSup()) && (doc == 'config' || doc == 'brand');
       allow write: if isAdmin() && doc == 'shard';
       allow write: if legacyW() && doc != 'shard';
     }
     match /weeks/{doc} { allow read: if legacyR(); allow write: if legacyW(); }
-    match /wks/{doc}   { allow read: if isViewer(); allow create, update: if isEditor() && noStu(); allow delete: if isEditor(); }
+    // الأسبوع المشترك: المدير والمشرف كل شي، والمعلم القفل وملاحظة اليوم فقط (الإجازة والإلغاء والأيام لهم)
+    match /wks/{doc} {
+      allow read: if isViewer();
+      allow create, update: if (isAdmin() || isSup()) && noStu();
+      allow create: if isEditor() && noStu() && request.resource.data.get('holiday', false) == false && request.resource.data.get('cancel', {}).size() == 0 && request.resource.data.get('sched', {}).size() == 0;
+      allow update: if isEditor() && noStu() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open', 'snote', 'term']);
+      allow delete: if isAdmin() || isSup();
+    }
     match /log/{doc} {
       allow read: if legacyR();
       allow get: if isViewer() && (resource == null || resource.data.get('uid', '') == request.auth.uid);

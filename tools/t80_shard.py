@@ -5,9 +5,10 @@ from playwright.async_api import async_playwright
 U = 'http://localhost:8769/'
 MOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mockfb.js')
 A, T1, T2 = ('966500000001@phone.mthani.app', '966500000002@phone.mthani.app', '966500000003@phone.mthani.app')
+T0, T3 = '966500000004@phone.mthani.app', '966500000005@phone.mthani.app'
 SEED = r"""(()=>{const iso=d=>d.toISOString().slice(0,10);const n=new Date();n.setHours(12);n.setDate(n.getDate()-n.getDay()-7);
 const db={};
-db['meta/access']={admins:['%A'],sups:[],editors:['%T1','%T2'],viewers:[],names:{},hal:{'%T1':['h1'],'%T2':['h2']}};
+db['meta/access']={admins:['%A'],sups:[],editors:['%T1','%T2','%T0'],viewers:[],names:{},hal:{'%T1':['h1'],'%T2':['h2']}};
 db['app/config']={title:'اختبار',batches:[{id:'h1',name:'الحلقة الأولى'},{id:'h2',name:'الحلقة الثانية'}],programs:[{id:'halaqa',name:'الحلقة',days:[0,1,2,3,4],tasmee:true}],terms:[{id:'t1',name:'ف',start:iso(n),weeks:2}],cur:'t1'};
 db['app/students']={list:[{id:'s1',name:'أحمد',b:'h1'},{id:'s2',name:'خالد',b:'h2'},{id:'s9',name:'يتيم',b:'zz'}]};
 db['app/bonus']={list:[{id:'b1',sid:'s1',pts:3,term:'t1',week:1},{id:'b2',sid:'s2',pts:5,term:'t1',week:1}]};
@@ -16,7 +17,7 @@ db['app/trash']={list:[]};
 db['weeks/w1']={term:'t1',holiday:false,snote:{'halaqa@0':'عام'},rec:{'halaqa@0':{s1:'p',s2:'a',s9:'p'}},tas:{'halaqa@0':{s1:'y'}},notes:{'halaqa@0':{s2:'سري خالد'}},hz:{}};
 db['plans/s1']={start:iso(n),s:1,a:1,n:5,dir:'down',sid:'s1'};db['plans/s2']={start:iso(n),s:114,a:1,n:5,dir:'up',sid:'s2'};db['plans/s2_rv']={start:iso(n),s:1,a:1,n:15,dir:'down',sid:'s2'};
 localStorage.setItem('MOCKFS',JSON.stringify(db));
-const au={};['%A','%T1','%T2'].forEach(e=>au[e]={pw:'123456',verified:true});localStorage.setItem('MOCKAUTH',JSON.stringify(au))})()""".replace('%A', A).replace('%T1', T1).replace('%T2', T2)
+const au={};['%A','%T1','%T2','%T0','%T3'].forEach(e=>au[e]={pw:'123456',verified:true});localStorage.setItem('MOCKAUTH',JSON.stringify(au))})()""".replace('%A', A).replace('%T1', T1).replace('%T2', T2).replace('%T0', T0).replace('%T3', T3)
 
 ok = True
 def chk(name, cond, extra=''):
@@ -73,6 +74,21 @@ async def main():
         chk('teacher1 bonus in h1', [x['id'] for x in d['bt/h1/app/bonus']['list']] == ['b1', 'b3'])
         chk('teacher log is per-user', any(k.startswith('log/') and k.endswith('_' + T1) for k in d))
 
+        # 2ب) المعلم ما يغيّر الإعدادات العامة
+        txt = await pg.inner_text('main')
+        chk('teacher1 no week/holiday controls', await pg.locator('[data-act="addweek"],[data-act="holiday"],[data-act="cancelsess"],[data-wday]').count() == 0)
+        await pg.goto(U + '#students'); await pg.wait_for_timeout(700)
+        chk('teacher1 no halaqa management', await pg.locator('#addB,[data-bdel]').count() == 0)
+        cfg0 = (await DB())['app/config']
+        await pg.evaluate("()=>{const {S}=__shd();S.cfg.batches.push({id:'hx',name:'x'});}"); await pg.evaluate("()=>{window.dispatchEvent(new Event('pagehide'))}"); await pg.wait_for_timeout(800)
+        chk('teacher1 cannot save config', (await DB())['app/config'] == cfg0)
+
+        # 2ج) معلم بدون حلقة ما يشوف شي، وما يترقى لمشرف
+        await login(T0)
+        st = await pg.evaluate("()=>{const {S}=__shd();return {ids:S.students.map(x=>x.id),all:JSON.stringify(S.all)}}")
+        chk('teacher without halaqa sees nothing', st['ids'] == [] and 's1' not in st['all'] and 's2' not in st['all'], st)
+        chk('teacher without halaqa gets a note', 'ما تحددت حلقتك' in await pg.inner_text('main'))
+
         # 3) المعلم الثاني
         await login(T2)
         st = await pg.evaluate("()=>{const {SHD,S,week,saveWk,saveBn,saveSt,saveCs,saveTr,stu,movePl,persist}=__shd();return ({ids:S.students.map(x=>x.id),all:JSON.stringify(S.all),pl:Object.keys(S.plans).sort()})}")
@@ -92,6 +108,22 @@ async def main():
         chk('plan moved to h2', 'bt/h2/plans/s1' in d and 'bt/h1/plans/s1' not in d)
         st = await pg.evaluate("()=>{const {SHD,S,week,saveWk,saveBn,saveSt,saveCs,saveTr,stu,movePl,persist}=__shd();return ({n:S.students.length,ids:S.students.map(x=>x.id).sort()})}")
         chk('admin no duplicates after move', st['ids'] == ['s1', 's2', 's9'], st)
+
+        acc = (await DB())['meta/access']
+        chk('admin load does not promote teachers', T0 in acc['editors'] and T0 not in acc.get('sups', []))
+        # دعوة بحلقة: المعلم الجديد يدخل على حلقته مباشرة
+        await pg.goto(U + '#settings'); await pg.wait_for_timeout(900)
+        await pg.select_option('#invR', 'editors'); await pg.select_option('#invB', 'h2'); await pg.click('[data-inv="new"]'); await pg.wait_for_timeout(900)
+        inv = [k.split('/')[1] for k, v in (await DB()).items() if k.startswith('invites/') and v.get('b') == 'h2']
+        chk('invite stores halaqa', len(inv) == 1, inv)
+        await pg.evaluate(f"()=>{{sessionStorage.setItem('MOCKCUR','{T3}')}}"); await pg.goto(U + '?inv=' + (inv or ['x'])[0]); await pg.wait_for_timeout(3000)
+        await pg.fill('#aNm', 'معلم جديد'); await pg.click('[data-au="join"]'); await pg.wait_for_timeout(4000)
+        acc = (await DB())['meta/access']
+        chk('joined with halaqa from invite', T3 in acc['editors'] and acc.get('hal', {}).get(T3) == ['h2'], acc.get('hal'))
+        await login(T3)
+        st = await pg.evaluate("()=>{const {S}=__shd();return S.students.map(x=>x.id).sort()}")
+        chk('invited teacher sees only h2', st == ['s1', 's2'], st)
+        await pg.goto(U); await pg.evaluate("()=>history.replaceState(null,'',location.pathname)")
 
         # 5) المعلم الأول بعد النقل: ما عاد يشوف s1
         await login(T1)

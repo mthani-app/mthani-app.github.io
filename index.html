@@ -585,7 +585,12 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
     const q = Q[p];
     return !!q && (q.busy || q.dirty);
   };
-  const saveCfg = () => persist('app/config', () => S.cfg);
+  // الإعدادات العامة (الحلقات، الفصول، الأسابيع، الإجازات) للمدير والمشرف فقط. المعلم يعدّلها محلياً بدون حفظ (مثل زيادة الأسبوع تلقائياً)
+  const canCfg = () => !isFB() || ROLE === 'admin' || ROLE === 'sup';
+  const cfgRO = () => readOnly || !canCfg();
+  const saveCfg = () => {
+    if (canCfg()) persist('app/config', () => S.cfg);
+  };
   const saveSt = () => persist('app/students', () => ({ list: S.students }));
   const saveBn = () => persist('app/bonus', () => ({ list: S.bonus }));
   const saveCs = () => persist('app/cases', () => ({ m: S.cases || {} }));
@@ -617,7 +622,9 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
   function myB() {
     if (!isFB() || ROLE === 'admin' || ROLE === 'sup') return null;
     const v = ((ACC || {}).hal || {})[ME];
-    return v && v.length ? v : null;
+    if (v && v.length) return v;
+    // المعلم لازم له حلقة: بدونها ما يشوف شي. «اطلاع فقط» بدون حلقة يشوف الكل
+    return ROLE === 'editor' ? [] : null;
   }
   function myBk() {
     const all = (S.cfg.batches || []).map(b => b.id).concat('_x'),
@@ -1001,6 +1008,8 @@ window.__shd = () =>
     if (isFB() && ROLE === 'admin' && REQS.length && ui.view === 'take')
       h += `<div class="note tip"><span>فيه ${REQS.length} طلب انضمام ينتظر موافقتك.</span><a class="btn s" href="#settings" style="text-decoration:none;display:inline-flex;align-items:center">عرض الطلبات</a></div>`;
     if (readOnly) h += '<div class="note">وضع القراءة فقط: لا تملك صلاحية التعديل.</div>';
+    if (SHD && ROLE === 'editor' && !(myB() || []).length)
+      h += '<div class="note">ما تحددت حلقتك للحين. اطلب من مدير الموقع يختار حلقتك من الإعدادات، وبعدها تظهر لك طلابها.</div>';
     if (stale) h += '<div class="note">تعذّر الوصول للبيانات حالياً، قد تكون غير محدّثة.</div>';
     h += { take: vTake, stats: vStats, cases: vCases, students: vStudents, settings: vSettings, help: vHelp, platform: vPlatform }[
       ui.view
@@ -1056,9 +1065,9 @@ window.__shd = () =>
         b = dayDate(i, 6);
       h += `<button class="chip${i === n ? ' on' : ''}" data-week="${i}">الأسبوع ${i}<small>${isHol(i) ? 'إجازة' : bdi(fmt(a) + ' – ' + fmt(b))}${!isHol(i) && weekComplete(i) ? ' ✓' : ''}</small></button>`;
     }
-    if (!readOnly) h += `<button class="chip add edit" data-act="addweek">+ أسبوع ${W + 1}</button>`;
+    if (!cfgRO()) h += `<button class="chip add edit" data-act="addweek">+ أسبوع ${W + 1}</button>`;
     h += '</div>';
-    if (!readOnly && n === W && W > 1 && canDelWeek(W))
+    if (!cfgRO() && n === W && W > 1 && canDelWeek(W))
       h += `<div class="wdel"><button class="btn dg s" data-act="delweek">حذف الأسبوع ${W}</button></div>`;
     if (isLocked(n))
       h += `<div class="note lockn">الأسبوع ${n} منتهي ومقفل عشان ما يتعدل بالغلط.<button class="btn g s" data-act="unlock">فتح للتعديل</button></div>`;
@@ -1067,7 +1076,7 @@ window.__shd = () =>
     if (hol)
       return (
         h +
-        `<div class="hol"><b>الأسبوع ${n} إجازة</b><p class="mut">لا يُحسب في الإحصائيات ولا في التنبيهات.</p>${readOnly ? '' : '<button class="btn edit" data-act="holiday">استرجاع الأسبوع</button>'}</div>`
+        `<div class="hol"><b>الأسبوع ${n} إجازة</b><p class="mut">لا يُحسب في الإحصائيات ولا في التنبيهات.</p>${cfgRO() ? '' : '<button class="btn edit" data-act="holiday">استرجاع الأسبوع</button>'}</div>`
       );
     h += '<div class="strip">';
     if (!ss.length) h += '<div class="mut">لا توجد برامج في هذا الأسبوع.</div>';
@@ -1077,7 +1086,7 @@ window.__shd = () =>
       h += `<button class="chip sess${s.key === ui.sess ? ' on' : ''}" data-sess="${esc(s.key)}"><span class="${s.cx ? 'cx' : ''}">${esc(s.pname)}</span><small>${s.gen ? '' : DAYS[s.day] + ' '}${bdi(fmt(dayDate(n, s.day)))} · ${s.cx ? 'إجازة' : bdi(d + '/' + act.length)}</small><div class="bar"><i style="width:${s.cx ? 0 : Math.round((d / t) * 100)}%"></i></div></button>`;
     });
     h += '</div>';
-    if (!readOnly) {
+    if (!cfgRO()) {
       h += '<details class="edit"><summary>تعديل أيام البرامج لهذا الأسبوع</summary>';
       S.cfg.programs.forEach(p => {
         const ds = daysFor(n, p);
@@ -1091,7 +1100,7 @@ window.__shd = () =>
     if (s.cx)
       return (
         h +
-        `<section class="panel"><h1 class="cx">${s.gen ? '' : esc(s.pname) + ' · '}${DAYS[s.day]} ${bdi(fmt(dayDate(n, s.day)))}</h1><p>هذا اليوم إجازة ولا يُحسب في الإحصائيات.</p>${readOnly ? '' : '<button class="btn edit" data-act="cancelsess">استرجاع اليوم</button> <button class="btn g edit" data-act="holiday">إلغاء الأسبوع كامل</button>'}</section>`
+        `<section class="panel"><h1 class="cx">${s.gen ? '' : esc(s.pname) + ' · '}${DAYS[s.day]} ${bdi(fmt(dayDate(n, s.day)))}</h1><p>هذا اليوم إجازة ولا يُحسب في الإحصائيات.</p>${cfgRO() ? '' : '<button class="btn edit" data-act="cancelsess">استرجاع اليوم</button> <button class="btn g edit" data-act="holiday">إلغاء الأسبوع كامل</button>'}</section>`
       );
     const r = recOf(n, s.key),
       tz = tasOf(n, s.key);
@@ -1114,7 +1123,7 @@ window.__shd = () =>
       if (ATT.has(k)) tot += hzPts(hzOf(n, s.key)[st.id] || {});
     });
     h += `<section class="panel"><div class="phead"><div><h1>${s.gen ? '' : esc(s.pname) + ' · '}${DAYS[s.day]} ${bdi(fmt(dayDate(n, s.day)))}</h1><div class="mut">الأسبوع ${n} · سُجّل ${done(n, s.key)} من ${act.length}</div>${snoteHTML(n, s)}</div>
- <div class="acts">${readOnly ? '' : '<button class="btn edit" data-act="fillall">الكل حاضر</button><button class="btn edit" data-quick="1">تحضير سريع</button>'}<button class="btn g" data-act="expsess">صورة / بي دي إف</button>${Object.values(r).includes('a') ? '<button class="btn g" data-act="absmsgs">رسائل الغياب</button>' : ''}<button class="btn g s" data-act="expweek">تقرير الأسبوع</button><button class="btn g s" data-pmsgs="1">رسائل أولياء الأمور</button><button class="btn g s" data-act="blank">كشف للطباعة</button>${readOnly ? '' : '<button class="btn g s edit" data-act="cancelsess">إلغاء اليوم</button><button class="btn g s edit" data-act="holiday">إلغاء الأسبوع</button><button class="btn dg s edit" data-act="clearsess">مسح التحضير</button>'}</div></div>
+ <div class="acts">${readOnly ? '' : '<button class="btn edit" data-act="fillall">الكل حاضر</button><button class="btn edit" data-quick="1">تحضير سريع</button>'}<button class="btn g" data-act="expsess">صورة / بي دي إف</button>${Object.values(r).includes('a') ? '<button class="btn g" data-act="absmsgs">رسائل الغياب</button>' : ''}<button class="btn g s" data-act="expweek">تقرير الأسبوع</button><button class="btn g s" data-pmsgs="1">رسائل أولياء الأمور</button><button class="btn g s" data-act="blank">كشف للطباعة</button>${cfgRO() ? '' : '<button class="btn g s edit" data-act="cancelsess">إلغاء اليوم</button><button class="btn g s edit" data-act="holiday">إلغاء الأسبوع</button>'}${readOnly ? '' : '<button class="btn dg s edit" data-act="clearsess">مسح التحضير</button>'}</div></div>
  <div class="sum">${ST.map(x => `<span class="pill" style="--c:${x.hex}"><span class="dot"></span>${x.l}: ${cnt[x.k]}</span>`).join('')}${s.tasmee ? TAS.map(x => `<span class="pill" style="--c:${x.hex}"><span class="dot"></span>${x.l}: ${x.k === 'y' ? ty : tn}</span>`).join('') : ''}<span class="pill">مجموع النقاط: ${tot}</span></div>
  <div class="srch"><input type="text" id="q" placeholder="ابحث عن طالب…" value="${esc(ui.q)}" autocomplete="off" aria-label="بحث"></div>`;
     const mh = SHD ? null : myHal();
@@ -1586,7 +1595,7 @@ window.__shd = () =>
     ]
       .map(
         ([k, l]) =>
-          `<button class="${(S.cfg.sort || 'batch') === k ? 'on' : ''}" data-sort="${k}"${readOnly ? ' disabled' : ''}>${l}</button>`
+          `<button class="${(S.cfg.sort || 'batch') === k ? 'on' : ''}" data-sort="${k}"${cfgRO() ? ' disabled' : ''}>${l}</button>`
       )
       .join(
         ''
@@ -1621,9 +1630,9 @@ window.__shd = () =>
       `<details style="margin-top:8px"><summary>أرقام أولياء الأمور ${noPh ? '(ناقص ' + noPh + ')' : '(مكتملة)'}</summary><p class="mut">اكتب الرقم ويتحفظ لحاله، ويستخدم في رسائل الغياب وواتساب.</p>${act.map(x => `<div class="srow trow"><span>${esc(x.name)}</span><input type="text" inputmode="tel" data-phone="${esc(x.id)}" value="${esc(ar(x.phone || ''))}" placeholder="٠٥٠٠٠٠٠٠٠٠" aria-label="جوال ولي أمر ${esc(x.name)}"${readOnly ? ' disabled' : ''}></div>`).join('')}</details>`;
     h += '<h2>الحلقات</h2><p class="mut">رتّب الحلقات من الأعلى للأدنى، لأن الترقية تنقل كل حلقة للتي فوقها.</p>';
     S.cfg.batches.forEach((b, i) => {
-      h += `<div class="srow s5"><input type="text" value="${esc(b.name)}" data-bren="${esc(b.id)}" aria-label="اسم الحلقة"${readOnly ? ' disabled' : ''}><span class="mut">${act.filter(s => s.b === b.id).length} طالب</span>${readOnly ? '' : `<button class="btn g s" data-bup="${i}" ${i ? '' : 'disabled'} aria-label="أعلى">▲</button><button class="btn g s" data-bdn="${i}" ${i < S.cfg.batches.length - 1 ? '' : 'disabled'} aria-label="أدنى">▼</button><button class="btn dg s" data-bdel="${esc(b.id)}">حذف</button>`}</div>`;
+      h += `<div class="srow s5"><input type="text" value="${esc(b.name)}" data-bren="${esc(b.id)}" aria-label="اسم الحلقة"${cfgRO() ? ' disabled' : ''}><span class="mut">${act.filter(s => s.b === b.id).length} طالب</span>${cfgRO() ? '' : `<button class="btn g s" data-bup="${i}" ${i ? '' : 'disabled'} aria-label="أعلى">▲</button><button class="btn g s" data-bdn="${i}" ${i < S.cfg.batches.length - 1 ? '' : 'disabled'} aria-label="أدنى">▼</button><button class="btn dg s" data-bdel="${esc(b.id)}">حذف</button>`}</div>`;
     });
-    if (!readOnly)
+    if (!cfgRO())
       h += `<form class="form edit" id="addB" style="margin-top:10px;grid-template-columns:minmax(0,1fr) auto"><input type="text" id="bName" placeholder="اسم حلقة جديدة"><button class="btn">إضافة حلقة</button></form>
  `;
     return h;
@@ -3053,6 +3062,7 @@ window.__shd = () =>
       return;
     }
     if (D.sort) {
+      if (!canCfg()) return;
       S.cfg.sort = D.sort;
       if (D.sort === 'custom') {
         const L = [];
@@ -3225,9 +3235,9 @@ window.__shd = () =>
     h +=
       '<h2>روابط الدعوة</h2><p class="mut" style="margin:0 0 6px">اللي يفتح الرابط ويسجّل يدخل على طول بالصلاحية المحددة بدون انتظار موافقتك. احذف الرابط إذا ما عاد تحتاجه، وينتهي تلقائياً بعد ٧ أيام.</p>';
     (ui.invs || []).forEach(x => {
-      h += `<div class="srow trow"><span><b>${RN[x.role] || ''}</b> <span class="mut">· ${x.t ? hfull(new Date(x.t)) : ''}</span><div class="plink lat" dir="ltr">${esc(invURL(x.id))}</div></span><button class="btn g s" data-inv="copy" data-id="${esc(x.id)}">نسخ</button><button class="btn dg s" data-inv="del" data-id="${esc(x.id)}">حذف</button></div>`;
+      h += `<div class="srow trow"><span><b>${RN[x.role] || ''}</b>${x.b ? ' · ' + esc(batchName(x.b)) : ''} <span class="mut">· ${x.t ? hfull(new Date(x.t)) : ''}</span><div class="plink lat" dir="ltr">${esc(invURL(x.id))}</div></span><button class="btn g s" data-inv="copy" data-id="${esc(x.id)}">نسخ</button><button class="btn dg s" data-inv="del" data-id="${esc(x.id)}">حذف</button></div>`;
     });
-    h += `<div class="form" style="grid-template-columns:minmax(0,1fr) auto;margin-top:6px"><select id="invR"><option value="editors">رابط دعوة لمعلم (يحضّر ويعدّل)</option><option value="viewers">رابط دعوة للاطلاع فقط</option></select><button class="btn" data-inv="new">إنشاء رابط</button></div>`;
+    h += `<div class="form" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;margin-top:6px"><select id="invR"><option value="editors">رابط دعوة لمعلم (يحضّر ويعدّل)</option><option value="viewers">رابط دعوة للاطلاع فقط</option></select><select id="invB" aria-label="الحلقة"><option value="">الحلقة (للمعلم)</option>${S.cfg.batches.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn" data-inv="new">إنشاء رابط</button></div>`;
     if (ui.bks === undefined) {
       ui.bks = null;
       FBS.doc(HP('backups/_index'))
@@ -3370,10 +3380,15 @@ window.__shd = () =>
     const D = t.dataset;
     if (D.inv === 'new') {
       const c = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join(''),
-        role = $('#invR').value;
+        role = $('#invR').value,
+        b = ($('#invB') || {}).value || '';
+      if (role === 'editors' && !b) {
+        toast('اختر حلقة المعلم للرابط');
+        return;
+      }
       try {
-        await FBS.doc(HP('invites/' + c)).set({ role, by: ME, t: Date.now(), exp: Date.now() + 7 * 864e5 });
-        (ui.invs = ui.invs || []).push({ id: c, role, t: Date.now() });
+        await FBS.doc(HP('invites/' + c)).set(Object.assign({ role, by: ME, t: Date.now(), exp: Date.now() + 7 * 864e5 }, b ? { b } : {}));
+        (ui.invs = ui.invs || []).push(Object.assign({ id: c, role, t: Date.now() }, b ? { b } : {}));
         log('رابط دعوة جديد (' + RN[role] + ')');
         try {
           await navigator.clipboard.writeText(invURL(c));
@@ -5005,22 +5020,7 @@ window.__shd = () =>
     });
     document.body.appendChild(o);
   }
-  async function migrateSups() {
-    if (ROLE !== 'admin' || !ACC || migrateSups.done) return;
-    migrateSups.done = 1;
-    const hal = ACC.hal || {},
-      mv = (ACC.editors || []).filter(e => !(hal[e] || []).length);
-    if (!mv.length) return;
-    await accSave(
-      A => {
-        mv.forEach(e => {
-          accRm(A, e);
-          A.sups.push(e);
-        });
-      },
-      'تحويل ' + mv.length + ' إلى صلاحية مشرف'
-    );
-  }
+
   function tNBox() {
     if (!canPlan()) return '';
     const c = ((S.plans || {})._cfg || {}).tN || {};
@@ -6163,15 +6163,23 @@ window.__shd = () =>
     }
     if (D.act === 'accadd') {
       const e = loginId($('#accEm').value),
-        r = $('#accR').value;
+        r = $('#accR').value,
+        hb = ($('#accB') || {}).value || '';
       if (!e || (!isPhId(e) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))) {
         toast('اكتب رقم جوال صحيح');
+        return;
+      }
+      if (r === 'editor' && !hb) {
+        toast('اختر حلقة المعلم');
         return;
       }
       await accSave(
         A => {
           accRm(A, e);
           A[r + 's'].push(e);
+          A.hal = A.hal || {};
+          if ((r === 'editor' || r === 'viewer') && hb) A.hal[e] = [hb];
+          else delete A.hal[e];
         },
         'أُضيف ' + idTxt(e)
       );
@@ -6181,12 +6189,20 @@ window.__shd = () =>
       const e = D.reqok,
         q = REQS.find(x => x.email === e) || {},
         sel = main.querySelector(`[data-reqrole="${CSS.escape(e)}"]`),
-        r = sel ? sel.value : 'editor';
+        r = sel ? sel.value : 'editor',
+        hb = (main.querySelector(`[data-reqhal="${CSS.escape(e)}"]`) || {}).value || '';
+      if (r === 'editor' && !hb) {
+        toast('اختر حلقة المعلم');
+        return;
+      }
       await accSave(
         A => {
           accRm(A, e);
           A[r + 's'].push(e);
           if (q.name) A.names[e] = q.name;
+          A.hal = A.hal || {};
+          if ((r === 'editor' || r === 'viewer') && hb) A.hal[e] = [hb];
+          else delete A.hal[e];
         },
         'وافقت على ' + (q.name || e)
       );
@@ -6308,6 +6324,7 @@ window.__shd = () =>
       return;
     }
     if (D.wday) {
+      if (!canCfg()) return;
       const p = prog(D.wday),
         w = week(n),
         d = +D.d;
@@ -6385,6 +6402,7 @@ window.__shd = () =>
       return;
     }
     if (D.bup || D.bdn) {
+      if (!canCfg()) return;
       const i = +(D.bup || D.bdn),
         j = D.bup ? i - 1 : i + 1,
         B = S.cfg.batches;
@@ -6396,6 +6414,7 @@ window.__shd = () =>
       return;
     }
     if (D.bdel) {
+      if (!canCfg()) return;
       const b = S.cfg.batches.find(x => x.id === D.bdel),
         c = S.students.filter(s => s.b === b.id && !s.arch).length;
       if (c) {
@@ -6435,6 +6454,7 @@ window.__shd = () =>
         expWeek(true);
         break;
       case 'addweek':
+        if (!canCfg()) return;
         TERM().weeks++;
         saveCfg();
         ui.week = NW();
@@ -6444,6 +6464,7 @@ window.__shd = () =>
         render();
         break;
       case 'delweek': {
+        if (!canCfg()) return;
         const m = NW();
         if (m <= 1) return;
         if (SHD && myB()) {
@@ -6471,6 +6492,7 @@ window.__shd = () =>
         break;
       }
       case 'holiday': {
+        if (!canCfg()) return;
         const w = week(n);
         if (
           !w.holiday &&
@@ -6487,6 +6509,7 @@ window.__shd = () =>
         break;
       }
       case 'cancelsess': {
+        if (!canCfg()) return;
         const w = week(n),
           s = sessions(n).find(x => x.key === ui.sess);
         if (w.cancel[ui.sess]) {
@@ -6697,6 +6720,7 @@ window.__shd = () =>
       }, 0);
     }
     if (e.target.id === 'addB') {
+      if (!canCfg()) return;
       const v = $('#bName').value.trim();
       if (!v) return;
       S.cfg.batches.push({ id: uid(), name: v });
@@ -6738,7 +6762,7 @@ window.__shd = () =>
         accRm(A, e);
         A[r + 's'].push(e);
         A.hal = A.hal || {};
-        if (r0 === 'sup') delete A.hal[e];
+        if (r0 === 'sup' || r0 === 'admin') delete A.hal[e];
         if (r0 === 'editor' && !(A.hal[e] || []).length && S.cfg.batches[0]) A.hal[e] = [S.cfg.batches[0].id];
       }, 'تغيّرت صلاحية ' + e);
       return;
@@ -6817,6 +6841,7 @@ window.__shd = () =>
       return;
     }
     if (D.bren) {
+      if (!canCfg()) return;
       const b = S.cfg.batches.find(x => x.id === D.bren),
         v = t.value.trim();
       if (b && v && v !== b.name) {
@@ -8528,7 +8553,9 @@ window.__shd = () =>
           FV = firebase.firestore.FieldValue;
         const role = INVD.role === 'viewers' ? 'viewers' : 'editors';
         try {
-          await tmo(FBS.doc(HP('meta/access')).update(role, FV.arrayUnion(e), new FP('names', e), nm, 'lastInv', INV), 20000, 'timeout');
+          const upd = [role, FV.arrayUnion(e), new FP('names', e), nm, 'lastInv', INV];
+          if (INVD.b) upd.push(new FP('hal', e), [String(INVD.b)]);
+          await tmo(FBS.doc(HP('meta/access')).update(...upd), 20000, 'timeout');
           location.href = location.pathname + (HIDV === 'wtd' ? '' : '?h=' + HIDV);
         } catch (x) {
           aMsg(
@@ -9270,19 +9297,25 @@ window.__shd = () =>
     if (REQS.length) {
       h += `<h2>طلبات الانضمام (${REQS.length})</h2>`;
       REQS.forEach(q => {
-        h += `<div class="srow trow req"><span><b>${esc(q.name || 'بدون اسم')}</b><br><span class="mut" dir="ltr">${esc(idTxt(q.email))}</span></span><select data-reqrole="${esc(q.email)}" aria-label="الصلاحية"><option value="sup">مشرف</option><option value="editor">معلم</option><option value="viewer">اطلاع فقط</option><option value="admin">مدير</option></select><span class="acts"><button class="btn s" data-reqok="${esc(q.email)}">موافقة</button><button class="btn dg s" data-reqno="${esc(q.email)}">رفض</button></span></div>`;
+        h += `<div class="srow trow req"><span><b>${esc(q.name || 'بدون اسم')}</b><br><span class="mut" dir="ltr">${esc(idTxt(q.email))}</span></span><select data-reqrole="${esc(q.email)}" aria-label="الصلاحية"><option value="editor">معلم</option><option value="sup">مشرف</option><option value="viewer">اطلاع فقط</option><option value="admin">مدير</option></select><select data-reqhal="${esc(q.email)}" aria-label="الحلقة"><option value="">الحلقة (للمعلم)</option>${S.cfg.batches.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><span class="acts"><button class="btn s" data-reqok="${esc(q.email)}">موافقة</button><button class="btn dg s" data-reqno="${esc(q.email)}">رفض</button></span></div>`;
       });
     }
     rows.forEach(([e, r]) => {
       const nm = (A.names || {})[e] || '';
-      h += `<div class="srow trow"><span><input type="text" data-accname="${esc(e)}" value="${esc(nm)}" placeholder="اكتب الاسم" aria-label="اسم ${esc(e)}"><span dir="ltr" class="mut" style="font-size:16px">${esc(idTxt(e))}${e === ME ? ' (أنت)' : ''}</span></span><select data-acchal="${esc(e)}" aria-label="حلقته"><option value="">كل الحلقات</option>${S.cfg.batches.map(b => `<option value="${esc(b.id)}"${((A.hal || {})[e] || [])[0] === b.id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select><select data-accrole="${esc(e)}" aria-label="الصلاحية">${Object.keys(
+      h += `<div class="srow trow"><span><input type="text" data-accname="${esc(e)}" value="${esc(nm)}" placeholder="اكتب الاسم" aria-label="اسم ${esc(e)}"><span dir="ltr" class="mut" style="font-size:16px">${esc(idTxt(e))}${e === ME ? ' (أنت)' : ''}</span></span>${halSel(e, r, ((A.hal || {})[e] || [])[0] || '')}<select data-accrole="${esc(e)}" aria-label="الصلاحية">${Object.keys(
         R
       )
         .map(k => `<option value="${k}"${k === roleOf(e, r) ? ' selected' : ''}>${R[k]}</option>`)
         .join('')}</select><button class="btn dg s" data-accdel="${esc(e)}">إزالة</button></div>`;
     });
-    h += `<div class="form" style="grid-template-columns:minmax(0,1fr) 150px auto;margin-top:8px"><input type="text" id="accEm" inputmode="tel" placeholder="جوال المعلم الجديد (٠٥…)" dir="ltr" autocomplete="off"><select id="accR"><option value="sup">مشرف</option><option value="editor">معلم</option><option value="viewer">اطلاع فقط</option><option value="admin">مدير</option></select><button class="btn" data-act="accadd">إضافة</button></div>`;
+    h += `<div class="form" style="grid-template-columns:minmax(0,1fr) 130px 150px auto;margin-top:8px"><input type="text" id="accEm" inputmode="tel" placeholder="جوال المعلم الجديد (٠٥…)" dir="ltr" autocomplete="off"><select id="accR"><option value="editor">معلم</option><option value="sup">مشرف</option><option value="viewer">اطلاع فقط</option><option value="admin">مدير</option></select><select id="accB" aria-label="الحلقة"><option value="">الحلقة (للمعلم)</option>${S.cfg.batches.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn" data-act="accadd">إضافة</button></div>`;
     return h;
+  }
+  // اختيار الحلقة: المعلم لازم حلقة، والاطلاع يقدر «كل الحلقات»، والمدير والمشرف يشوفون الكل دائماً
+  function halSel(e, r, v, attr) {
+    if (r === 'admin' || r === 'sup') return '<span class="mut">كل الحلقات</span>';
+    const opts = S.cfg.batches.map(b => `<option value="${esc(b.id)}"${v === b.id ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
+    return `<select ${attr || `data-acchal="${esc(e)}"`} aria-label="الحلقة">${r === 'editor' ? (v ? '' : '<option value="" selected>اختر الحلقة</option>') : '<option value="">كل الحلقات</option>'}${opts}</select>`;
   }
   async function accSave(mut, msg) {
     const A = {
@@ -9391,7 +9424,6 @@ window.__shd = () =>
       ready = true;
       autoWeeks();
       render();
-      if (isFB() && ROLE === 'admin') setTimeout(migrateSups, 1500);
       if (isFB() && ROLE === 'admin' && !SHD && CFGX) setTimeout(shardMigrate, 2500);
       if (isFB() && !CFGX && ROLE === 'admin') fbInit();
     }
