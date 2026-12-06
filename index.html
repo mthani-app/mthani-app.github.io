@@ -364,7 +364,7 @@ const prog=id=>S.cfg.programs.find(x=>x.id===id);
 function ptsOf(k,pid){if(!k)return 0;const p=pid&&prog(pid);const t=(p&&p.points)||P();return +(t[k]==null?P()[k]:t[k])||0}
 const tasPts=v=>v==='y'?(+P().ty||0):v==='n'?(+P().tn||0):0;
 const stu=id=>S.students.find(x=>x.id===id);
-const AS=()=>S.students.filter(s=>!s.arch);
+const AS=()=>S.students.filter(s=>!s.arch&&hOK(s.b));
 const batchName=id=>(S.cfg.batches.find(b=>b.id===id)||{}).name||'بدون حلقة';
 const TERM=()=>S.cfg.terms.find(t=>t.id===ui.term)||S.cfg.terms.find(t=>t.id===S.cfg.cur)||S.cfg.terms[0];
 const NW=()=>TERM().weeks;
@@ -473,7 +473,7 @@ function calc(f=ui){const per={};S.students.forEach(s=>per[s.id]={sh:0,p:0,l:0,e
   if(isHol(n)){weekPct.push({n,v:null,hol:true});continue}
   active(n).forEach(s=>{if(Pf!=='all'&&s.pid!==Pf)return;const r=recOf(n,s.key),tz=tasOf(n,s.key);let any=false;
    for(const sid in r){const o=per[sid],k=r[sid];if(!o||o[k]===undefined)continue;
-    if(B!=='all'&&(stu(sid)||{}).b!==B)continue;
+    if(!hOK((stu(sid)||{}).b)||(B!=='all'&&(stu(sid)||{}).b!==B))continue;
     o[k]++;o.n++;o.ap+=ptsOf(k,s.pid);any=true;wn++;if(ATT.has(k))wa++;
     if(s.tasmee&&ATT.has(k)&&tz[sid]){o['t'+tz[sid]]++;o.tp+=tasPts(tz[sid])}
     const hz=hzOf(n,s.key)[sid];if(hz&&ATT.has(k)){o.hp+=hzPts(hz);o.np+=rngPages(hz.n)+(hz.n2||[]).reduce((a,r)=>a+rngPages(r),0);o.rpg+=rngPages(hz.r)+(hz.r2||[]).reduce((a,r)=>a+rngPages(r),0);if(hz.ng){o.gs+=+hz.ng;o.gn++}o.er+=(+hz.ne||0)+(+hz.re||0)}}
@@ -481,13 +481,13 @@ function calc(f=ui){const per={};S.students.forEach(s=>per[s.id]={sh:0,p:0,l:0,e
   weekPct.push({n,v:wn?wa/wn:null})}
  if(Pf==='all')S.bonus.forEach(b=>{const o=per[b.sid];if(!o||(b.term||'t1')!==TERM().id)return;if(W!=='all'&&+W!==b.week)return;o.bp+=+b.pts||0});
  Object.values(per).forEach(o=>o.pts=o.ap+o.tp+o.bp+o.hp);
- let rows=S.students.filter(s=>(B==='all'||s.b===B)&&(!s.arch||per[s.id].n||per[s.id].bp)).map(s=>Object.assign({s,pct:per[s.id].n?(per[s.id].sh+per[s.id].p+per[s.id].l)/per[s.id].n:null},per[s.id]));
+ let rows=S.students.filter(s=>(B==='all'||s.b===B)&&hOK(s.b)&&(!s.arch||per[s.id].n||per[s.id].bp)).map(s=>Object.assign({s,pct:per[s.id].n?(per[s.id].sh+per[s.id].p+per[s.id].l)/per[s.id].n:null},per[s.id]));
  rows.sort((a,b)=>b.pts-a.pts||(b.pct||0)-(a.pct||0)||a.s.name.localeCompare(b.s.name,'ar'));
  return {rows,sessCount,weekPct}}
 const pctT=v=>v==null?'—':Math.round(v*100)+'%';
 function periodAgg(from,to){let n=0,att=0,a=0;
  for(let w=1;w<=NW();w++)active(w).forEach(s=>{const d=dayDate(w,s.day);if(d<from||d>=to)return;if(ui.stP!=='all'&&s.pid!==ui.stP)return;const r=recOf(w,s.key);
-  for(const sid in r){const st=stu(sid);if(!st||(ui.stB!=='all'&&st.b!==ui.stB))continue;n++;if(ATT.has(r[sid]))att++;if(r[sid]==='a')a++}});
+  for(const sid in r){const st=stu(sid);if(!st||(ui.stB!=='all'&&st.b!==ui.stB)||!hOK(st.b))continue;n++;if(ATT.has(r[sid]))att++;if(r[sid]==='a')a++}});
  return {n,pct:n?att/n:null,a}}
 function cmpCard(title,cur,prev,labA,labB){let d='';if(cur.pct!=null&&prev.pct!=null){const x=Math.round((cur.pct-prev.pct)*100);d=x>0?`<span class="up">▲ ${x}٪</span>`:x<0?`<span class="dn">▼ ${-x}٪</span>`:'<span class="mut">بدون تغيير</span>'}
  return `<div class="kpi"><small>${title}</small><b>${pctT(cur.pct)}</b>${d} <span class="mut">مقابل ${pctT(prev.pct)} ${labB}</span><small>غياب: ${cur.a} (${labA}) مقابل ${prev.a}</small></div>`}
@@ -496,7 +496,7 @@ function cmpCard(title,cur,prev,labA,labB){let d='';if(cur.pct!=null&&prev.pct!=
 function wkStats(){const pf=ui.stP,bf=ui.stB,ws=[];
  for(let n=1;n<=NW();n++){if(isHol(n))continue;const per={};let tn=0,ta=0;
   active(n).forEach(s=>{if(pf!=='all'&&s.pid!==pf)return;const r=recOf(n,s.key);
-   for(const sid in r){const st=stu(sid);if(!st||st.arch||(bf!=='all'&&st.b!==bf))continue;const k=r[sid],o=per[sid]||(per[sid]={n:0,a:0,ab:0,e:0});
+   for(const sid in r){const st=stu(sid);if(!st||st.arch||(bf!=='all'&&st.b!==bf)||!hOK(st.b))continue;const k=r[sid],o=per[sid]||(per[sid]={n:0,a:0,ab:0,e:0});
     o.n++;tn++;if(ATT.has(k)){o.a++;ta++}if(k==='a')o.ab++;if(k==='e')o.e++}});
   if(tn)ws.push({n,per,tn,ta,pct:ta/tn})}return ws}
 function sumW(list,sid){const o={n:0,a:0,ab:0,e:0};list.forEach(w=>{const x=w.per[sid];if(x){o.n+=x.n;o.a+=x.a;o.ab+=x.ab;o.e+=x.e}});return o}
@@ -536,7 +536,7 @@ function smartBox(X){const {ws}=X;if(ws.length<2)return '<h2>التحليل ال
  if(!X.up.length)h+='<p class="mut">ما فيه تحسّن واضح للحين.</p>';
  X.up.slice(0,8).forEach(x=>{h+=`<div class="al"><button class="lnk" data-prof="${esc(x.st.id)}"><b>${esc(x.st.name)}</b></button><span class="mut">${p100(x.pp)} ← ${p100(x.rp)}</span><span class="up">▲ ${p100(x.d)}</span></div>`});
  h+='</div></div>';
- const bs=S.cfg.batches.filter(b=>ui.stB==='all'||b.id===ui.stB);
+ const bs=vBatches().filter(b=>ui.stB==='all'||b.id===ui.stB);
  h+='<h3 class="sh">خريطة الحضور: الحلقات × الأسابيع</h3><div class="scroll"><table class="heat"><thead><tr><th class="n">الحلقة</th>';
  for(let n=1;n<=NW();n++)h+=`<th>${ar(n)}</th>`;h+='</tr></thead><tbody>';
  bs.forEach(b=>{h+=`<tr><td class="n">${esc(b.name)}</td>`;for(let n=1;n<=NW();n++){if(isHol(n)){h+='<td class="hl" title="إجازة">—</td>';continue}
@@ -554,7 +554,7 @@ function vStats(){const {rows,sessCount,weekPct}=calc();
  let h=termSel()+'<h1>إحصائيات الحضور</h1>'+alertsBox(true)+'<div class="filters" style="margin-top:12px">';
  h+=`<select id="fW" aria-label="الأسبوع"><option value="all">كل الأسابيع</option>${Array.from({length:NW()},(_,i)=>`<option value="${i+1}"${ui.stW==i+1?' selected':''}>الأسبوع ${i+1}${isHol(i+1)?' (إجازة)':''}</option>`).join('')}</select>`;
  h+=`<select id="fP" aria-label="البرنامج"><option value="all">كل البرامج</option>${S.cfg.programs.map(p=>`<option value="${esc(p.id)}"${ui.stP===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>`;
- h+=`<select id="fB" aria-label="الحلقة"><option value="all">كل الحلقات</option>${S.cfg.batches.map(b=>`<option value="${esc(b.id)}"${ui.stB===b.id?' selected':''}>${esc(b.name)}</option>`).join('')}</select>`;
+ h+=`<select id="fB" aria-label="الحلقة"><option value="all">كل الحلقات</option>${vBatches().map(b=>`<option value="${esc(b.id)}"${ui.stB===b.id?' selected':''}>${esc(b.name)}</option>`).join('')}</select>`;
  h+=`<div class="acts"><button class="btn" data-mrep="1">التقرير الشهري</button><button class="btn g s" data-act="expstats">صورة / بي دي إف</button><button class="btn g" data-act="expterm">تقرير الفصل</button><button class="btn g" data-act="xlsx">إكسل</button></div></div>`;
  h+=`<div class="kpis"><div class="kpi"><b>${pctT(T.n?T.att/T.n:null)}</b>نسبة الحضور</div><div class="kpi"><b>${sessCount}</b>يوم مسجّل</div><div class="kpi"><b>${rows.length?Math.round(T.pts/rows.length):0}</b>متوسط النقاط للطالب</div><div class="kpi"><b style="font-size:26px;line-height:1.5">${top?esc(top.s.name):'—'}</b>الأعلى نقاطاً${top?' ('+top.pts+')':''}</div></div>`;
  h+=insBox(X);if(!T.n)h+='<div class="empty">لا يوجد تحضير مسجّل لهذا الاختيار بعد.</div>';
@@ -564,19 +564,19 @@ function vStats(){const {rows,sessCount,weekPct}=calc();
  const t0=today0(),cw=Math.min(weekByDate(),NW()),ws=dayDate(cw,0);
  h+=`<h2>مقارنة الفترات</h2><div class="cmp">${cmpCard('هذا الأسبوع',periodAgg(ws,addD(ws,7)),periodAgg(addD(ws,-7),ws),'هذا الأسبوع','الأسبوع الماضي')}${cmpCard('آخر ٣٠ يوماً',periodAgg(addD(t0,-29),addD(t0,1)),periodAgg(addD(t0,-59),addD(t0,-29)),'آخر ٣٠ يوماً','الثلاثين قبلها')}</div>`;
  h+='<div class="two"><div><h2>الحضور حسب الحلقة</h2>';
- S.cfg.batches.forEach(b=>{let n=0,a=0;rows.filter(r=>r.s.b===b.id).forEach(r=>{n+=r.n;a+=r.sh+r.p+r.l});if(ui.stB!=='all'&&ui.stB!==b.id)return;
+ vBatches().forEach(b=>{let n=0,a=0;rows.filter(r=>r.s.b===b.id).forEach(r=>{n+=r.n;a+=r.sh+r.p+r.l});if(ui.stB!=='all'&&ui.stB!==b.id)return;
   h+=`<div class="hb"><span>${esc(b.name)}</span><span class="tr"><i style="width:${n?Math.round(a/n*100):0}%"></i></span><span>${pctT(n?a/n:null)}</span></div>`});
  h+='</div><div><h2>الحضور حسب الأسبوع</h2>';
  weekPct.forEach(w=>{h+=`<div class="hb" style="--c:var(--or)"><span>الأسبوع ${w.n}</span><span class="tr"><i style="width:${w.v==null?0:Math.round(w.v*100)}%"></i></span><span>${w.hol?'إجازة':pctT(w.v)}</span></div>`});
  h+='</div></div><h2>أكثر الأيام غياباً</h2>';
  const by={};for(let n=1;n<=NW();n++){if(ui.stW!=='all'&&+ui.stW!==n)continue;active(n).forEach(s=>{if(ui.stP!=='all'&&s.pid!==ui.stP)return;const k=s.pid+'@'+s.day,o=by[k]||(by[k]={l:(s.gen?'':s.pname+' · ')+DAYS[s.day],n:0,a:0,e:0});const r=recOf(n,s.key);
-  for(const sid in r){const st=stu(sid);if(!st||(ui.stB!=='all'&&st.b!==ui.stB))continue;o.n++;if(r[sid]==='a')o.a++;if(r[sid]==='e')o.e++}})}
+  for(const sid in r){const st=stu(sid);if(!st||(ui.stB!=='all'&&st.b!==ui.stB)||!hOK(st.b))continue;o.n++;if(r[sid]==='a')o.a++;if(r[sid]==='e')o.e++}})}
  const bl=Object.values(by).filter(o=>o.n).sort((a,b)=>b.a/b.n-a.a/a.n);
  if(!bl.length)h+='<p class="mut">لا توجد بيانات بعد.</p>';
  bl.forEach(o=>{h+=`<div class="hb ab" style="--c:var(--rd)"><span>${esc(o.l)}</span><span class="tr"><i style="width:${Math.round(o.a/o.n*100)}%"></i></span><span>غياب ${pctT(o.a/o.n)} · عذر ${o.e}</span></div>`});
  h+=vCal();return h+'<p class="mut">نسبة الحضور = (بشماغ + حاضر + متأخر) ÷ كل الحالات المسجّلة، بدون أيام وأسابيع الإجازة. «سمّع» = عدد مرات التسميع من عدد مرات تسجيله. النقاط تُحسب بالقيم الحالية في الإعدادات، والإضافية تظهر فقط عند اختيار «كل البرامج».</p>'}
 
-function vStudents(){const act=AS(),arch=S.students.filter(s=>s.arch);
+function vStudents(){const act=AS(),arch=S.students.filter(s=>s.arch&&hOK(s.b));
  let h=`<h1>الطلاب (${act.length})</h1>${isFB()?'<div class="acts" style="margin-top:8px"><button class="btn g s" data-stucards="1">حسابات الطلاب</button></div>':''}${tNBox()}<div class="acts" style="margin-top:8px;align-items:center"><span class="mut">الترتيب:</span><div class="tseg">${[['batch','حسب الإضافة'],['name','أبجدي'],['custom','ترتيب الحلقة']].map(([k,l])=>`<button class="${(S.cfg.sort||'batch')===k?'on':''}" data-sort="${k}"${readOnly?' disabled':''}>${l}</button>`).join('')}</div></div>${(S.cfg.sort==='custom'&&!readOnly)?'<p class="mut" style="margin:6px 0 0">رتّبهم بالأسهم ▲▼ بنفس ترتيب جلوسهم، ويطلعون كذا في التحضير.</p>':''}`;
  if(!readOnly){h+=`<form class="form edit" id="addSt" style="margin-top:14px"><input type="text" id="stName" placeholder="اسم الطالب" autocomplete="off"><select id="stB">${S.cfg.batches.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn">إضافة</button></form>
  <details class="edit"><summary>إضافة عدة أسماء حلقة واحدة</summary><textarea id="bulk" placeholder="اسم في كل سطر"></textarea><div class="acts" style="margin-top:8px"><select id="bulkB" style="max-width:220px">${S.cfg.batches.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn" data-act="bulk">إضافة الكل</button></div></details>`}
@@ -1029,7 +1029,7 @@ function expHz(st){const S0=hzSum(st),E=hzEntries(st.id);if(!E.length&&!S0.ay){t
 function hzStats(){const {rows}=calc(ui);const R2=rows.filter(r=>r.np||r.rpg||r.gn);if(!R2.length)return '<h2>الحفظ والمراجعة</h2><p class="mut">ما سُجّل حفظ في هذي الفترة.</p>';
  let tn=0,tr=0,gs=0,gn=0;R2.forEach(r=>{tn+=r.np;tr+=r.rpg;gs+=r.gs;gn+=r.gn});
  let h=`<h2>الحفظ والمراجعة</h2><div class="kpis"><div class="kpi"><b>${pgT(tn)}</b>وجه حفظ جديد</div><div class="kpi"><b>${pgT(tr)}</b>وجه مراجعة</div><div class="kpi"><b>${gn?GRM[String(Math.round(gs/gn))].l:'—'}</b>متوسط التقييم</div></div>`;
- if(ui.stB==='all'&&S.cfg.batches.length>1)h+='<h3 class="sh">حسب الحلقة</h3>'+S.cfg.batches.map(b=>{let a=0,c=0;R2.forEach(r=>{if(r.s.b===b.id){a+=r.np;c+=r.rpg}});return `<div class="hb"><span>${esc(b.name)}</span><span class="tr"><i style="width:${tn?Math.round(a/tn*100):0}%"></i></span><span>${pgT(a)} حفظ · ${pgT(c)} مراجعة</span></div>`}).join('');
+ if(ui.stB==='all'&&vBatches().length>1)h+='<h3 class="sh">حسب الحلقة</h3>'+vBatches().map(b=>{let a=0,c=0;R2.forEach(r=>{if(r.s.b===b.id){a+=r.np;c+=r.rpg}});return `<div class="hb"><span>${esc(b.name)}</span><span class="tr"><i style="width:${tn?Math.round(a/tn*100):0}%"></i></span><span>${pgT(a)} حفظ · ${pgT(c)} مراجعة</span></div>`}).join('');
  h+='<h3 class="sh">الطلاب</h3><div class="scroll"><table><thead><tr><th class="n">الطالب</th><th>حفظ (وجه)</th><th>مراجعة (وجه)</th><th>متوسط التقييم</th><th>الأخطاء</th></tr></thead><tbody>'+
   R2.slice().sort((a,b)=>b.np-a.np).map(r=>`<tr><td class="n"><button class="lnk" data-prof="${esc(r.s.id)}">${esc(r.s.name)}</button></td><td>${pgT(r.np)}</td><td>${pgT(r.rpg)}</td><td>${r.gn?GRM[String(Math.round(r.gs/r.gn))].l:'—'}</td><td>${ar(r.er)}</td></tr>`).join('')+'</tbody></table></div>';return h}
 function hzPortal(st){const S0=hzSum(st),E=hzEntries(st.id).slice(-8).reverse();if(!S0.ay&&!E.length&&!hzHw(st.id))return null;
@@ -1037,6 +1037,9 @@ function hzPortal(st){const S0=hzSum(st),E=hzEntries(st.id).slice(-8).reverse();
 function hzPortalHTML(z){return `<h2>الحفظ</h2><div class="kpis"><div class="kpi"><b>${pgT(z.juz)}</b>جزء محفوظ</div><div class="kpi"><b>${pgT(z.pg)}</b>وجه</div></div>${juzGrid(z.jz||[],[],false)}`+
  ((z.last||[]).length?'<div class="scroll"><table><thead><tr><th>التاريخ</th><th class="n">الحفظ</th><th>التقييم</th><th class="n">المراجعة</th></tr></thead><tbody>'+z.last.map(e=>`<tr><td>${esc(e.d)}</td><td class="n">${esc(e.n)||'—'}</td><td>${e.g&&GRM[e.g]?GRM[e.g].l:'—'}</td><td class="n">${esc(e.r)||'—'}${e.rg&&GRM[e.rg]?' · '+GRM[e.rg].l:''}</td></tr>`).join('')+'</tbody></table></div>':'')}
 function myHal(){if(!isFB()||ROLE==='admin')return null;const A=(typeof ACC!=='undefined'&&ACC)||{};const v=(A.hal||{})[ME];return v&&v.length?v:null}
+/* فلتر المعلم: يشوف حلقته بس إلا إذا فعّل «عرض كل الحلقات» */
+function hOK(b){const m=myHal();return !m||!!ui.allH||m.includes(b)}
+function vBatches(){return S.cfg.batches.filter(b=>hOK(b.id))}
 main.addEventListener('click',e=>{const t=e.target.closest('[data-hz],[data-allh]');if(!t)return;if(t.dataset.allh){ui.allH=t.dataset.allh==='1';render();return}if(!readOnly)openHz(t.dataset.hz)});
 main.addEventListener('change',e=>{const t=e.target;if(!t.dataset.acchal||ROLE!=='admin')return;const em=t.dataset.acchal,v=t.value;accSave(A=>{A.hal=A.hal||{};if(v)A.hal[em]=[v];else delete A.hal[em]},'تحديد حلقة المعلم')});
 
@@ -1380,7 +1383,7 @@ function vCal(){const t=TERM(),s0=parse(t.start),M=[],idx={};
  for(let i=0;i<t.weeks*7;i++){const d=addD(s0,i),h=hj(d);if(!h)return '';const k=h.y+'-'+h.m;if(!(k in idx)){idx[k]=M.length;M.push({h,days:[]})}
   const n=Math.floor(i/7)+1,dow=d.getDay(),all=sessions(n).filter(s=>s.day===dow);let v=null,lab='';
   if(isHol(n)&&all.length)v='hol';else if(all.length&&all.every(s=>s.cx))v='hol';
-  else{let N=0,A=0;all.filter(s=>!s.cx).forEach(s=>{if(ui.stP!=='all'&&s.pid!==ui.stP)return;const r=recOf(n,s.key);for(const sid in r){const st=stu(sid);if(!st||(ui.stB!=='all'&&st.b!==ui.stB))continue;N++;if(ATT.has(r[sid]))A++}});if(N)v=A/N;else if(all.length)v='none'}
+  else{let N=0,A=0;all.filter(s=>!s.cx).forEach(s=>{if(ui.stP!=='all'&&s.pid!==ui.stP)return;const r=recOf(n,s.key);for(const sid in r){const st=stu(sid);if(!st||(ui.stB!=='all'&&st.b!==ui.stB)||!hOK(st.b))continue;N++;if(ATT.has(r[sid]))A++}});if(N)v=A/N;else if(all.length)v='none'}
   M[idx[k]].days.push({d,h,n,dow,v,has:all.length>0})}
  let h='<h2>تقويم الفصل</h2><div class="cal">';
  M.forEach(m=>{h+=`<div class="calm"><b>${HM[m.h.m-1]} ${m.h.y}هـ</b><div class="calg">${['ح','ن','ث','ر','خ','ج','س'].map(x=>`<span class="cdw">${x}</span>`).join('')}`;
