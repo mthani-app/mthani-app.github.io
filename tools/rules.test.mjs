@@ -87,7 +87,12 @@ test('الأسبوع المشترك ما يقبل بيانات طلاب', async 
   await seed(true);
   const t = ctx(T1);
   await assertSucceeds(getDocs(collection(t, 'wks')));
-  await assertSucceeds(updateDoc(doc(t, 'wks/w1'), { holiday: true }));
+  await assertFails(updateDoc(doc(t, 'wks/w1'), { holiday: true }));
+  await assertFails(updateDoc(doc(t, 'wks/w1'), { 'cancel.k': true }));
+  await assertSucceeds(updateDoc(doc(t, 'wks/w1'), { 'snote.k': 'ملاحظة', open: 1 }));
+  await assertFails(setDoc(doc(t, 'wks/w3'), { holiday: true }));
+  await assertSucceeds(setDoc(doc(t, 'wks/w4'), { term: 't1', snote: {} }));
+  await assertSucceeds(updateDoc(doc(ctx(S), 'wks/w1'), { holiday: true }));
   await assertFails(updateDoc(doc(t, 'wks/w1'), { 'rec.k.s1': 'p' }));
   await assertFails(setDoc(doc(t, 'wks/w2'), { notes: { k: { s1: 'x' } } }));
   await assertFails(getDocs(collection(ctx(N), 'wks')));
@@ -118,7 +123,9 @@ test('المدير والمشرف يشوفون كل الحلقات، والاط�
   await assertSucceeds(getDoc(doc(v, 'bt/h1/app/students')));
   await assertFails(getDoc(doc(v, 'bt/h2/app/students')));
   await assertFails(setDoc(doc(v, 'bt/h1/app/students'), { list: [] }));
-  await assertSucceeds(getDoc(doc(ctx(T0), 'bt/h2/app/students')));
+  // المعلم بدون حلقة ما يشوف شي
+  await assertFails(getDoc(doc(ctx(T0), 'bt/h2/app/students')));
+  await assertFails(getDoc(doc(ctx(T0), 'bt/h1/app/students')));
   await assertFails(getDoc(doc(ctx(N), 'bt/h1/app/students')));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'bt/h1/app/students')));
 });
@@ -130,4 +137,36 @@ test('تغيير حلقة المعلم ينفّذ فوراً', async () => {
   await env.withSecurityRulesDisabled(async c => { const r = doc(c.firestore(), 'meta/access'); const a = (await getDoc(r)).data(); a.hal[T1] = ['h2']; await setDoc(r, a); });
   await assertFails(getDoc(doc(t, 'bt/h1/app/students')));
   await assertSucceeds(getDoc(doc(t, 'bt/h2/app/students')));
+});
+
+test('الإعدادات العامة للمدير والمشرف فقط', async () => {
+  await seed(true);
+  await assertFails(setDoc(doc(ctx(T1), 'app/config'), { batches: [] }));
+  await assertFails(setDoc(doc(ctx(T1), 'app/brand'), {}));
+  await assertSucceeds(getDoc(doc(ctx(T1), 'app/config')));
+  await assertSucceeds(setDoc(doc(ctx(S), 'app/config'), { batches: [{ id: 'h1' }] }));
+  await assertSucceeds(setDoc(doc(ctx(A), 'app/config'), { batches: [{ id: 'h1' }] }));
+});
+
+test('الانضمام بدعوة: الحلقة تجي من الدعوة فقط', async () => {
+  await seed(true);
+  await env.withSecurityRulesDisabled(async c => {
+    await setDoc(doc(c.firestore(), 'invites/inv1'), { role: 'editors', b: 'h1', exp: Date.now() + 864e5 });
+    await setDoc(doc(c.firestore(), 'invites/inv2'), { role: 'editors', exp: Date.now() + 864e5 });
+  });
+  const join = (em, inv, hal) => {
+    const d = ctx(em);
+    return env.withSecurityRulesDisabled(async c => (await getDoc(doc(c.firestore(), 'meta/access'))).data()).then(a => {
+      a.editors = [...a.editors, em]; a.names = { ...(a.names || {}), [em]: 'x' }; a.lastInv = inv;
+      if (hal) a.hal = { ...a.hal, [em]: hal };
+      return setDoc(doc(d, 'meta/access'), a);
+    });
+  };
+  await assertFails(join('new1@x.com', 'inv1', ['h2']));
+  await assertFails(join('new1@x.com', 'inv2', ['h1']));
+  await assertSucceeds(join('new1@x.com', 'inv1', ['h1']));
+  await assertSucceeds(getDoc(doc(ctx('new1@x.com'), 'bt/h1/app/students')));
+  await assertFails(getDoc(doc(ctx('new1@x.com'), 'bt/h2/app/students')));
+  await assertSucceeds(join('new2@x.com', 'inv2'));
+  await assertFails(getDoc(doc(ctx('new2@x.com'), 'bt/h1/app/students')));
 });
