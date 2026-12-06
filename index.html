@@ -202,7 +202,6 @@ table.heat td.n{color:inherit;font-weight:500;background:none}
 #atoast{position:fixed;left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom));z-index:60;background:#0F3D33;color:#fff;border-radius:14px;padding:10px 14px;display:none;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25)}#atoast.on{display:flex}#atoast span{flex:1}#atoast a{background:#25D366;color:#fff;text-decoration:none;border-radius:10px;padding:8px 12px;font-weight:700;white-space:nowrap}#atoast button{background:none;border:0;color:#fff;font-size:20px;cursor:pointer}
 .quick .qk{max-width:520px}.qname{font-size:clamp(28px,8vw,40px);font-weight:700;text-align:center;margin:18px 0 4px;line-height:1.3}.qbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.qb{min-height:58px;border-radius:14px;border:2px solid var(--c);background:var(--bg);color:var(--ink);font:inherit;font-size:20px;font-weight:700;cursor:pointer}.qb.on{background:var(--c);color:#fff}.q2 .qb{min-height:48px;font-size:18px}
 .quick .obar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0}.quick .obar i{display:block;height:100%;background:var(--te)}
-.note.news{border-inline-start:4px solid var(--te);display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
 .alogo{height:150px!important}.dkl{display:none!important}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .lt{display:none!important}:root:not([data-theme=light]) .dkl{display:block!important}}:root[data-theme=dark] .lt{display:none!important}:root[data-theme=dark] .dkl{display:block!important}.phero img.lt,.phero img.dkl{height:90px}
 .seg{grid-template-columns:repeat(4,minmax(0,1fr))!important;width:min(420px,100%)!important}
 .hzl{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:4px;font-size:16px}.hzc i{font-style:normal;background:var(--c);color:#fff;border-radius:6px;padding:0 6px;font-size:16px}.hzb{font-weight:700}
@@ -1011,7 +1010,7 @@ window.__shd = () =>
     if (SHD && ROLE === 'editor' && !(myB() || []).length)
       h += '<div class="note">ما تحددت حلقتك للحين. اطلب من مدير الموقع يختار حلقتك من الإعدادات، وبعدها تظهر لك طلابها.</div>';
     if (stale) h += '<div class="note">تعذّر الوصول للبيانات حالياً، قد تكون غير محدّثة.</div>';
-    h += { take: vTake, stats: vStats, cases: vCases, students: vStudents, settings: vSettings, help: vHelp, platform: vPlatform }[
+    h += { take: vTake, stats: vStats, cases: vCases, students: vStudents, settings: vSettings, help: vHelp }[
       ui.view
     ]();
     main.innerHTML = h;
@@ -1031,7 +1030,6 @@ window.__shd = () =>
           .map(x => x.u)
       );
     portalSoon();
-    regSync();
     if (!bkTried && ready && isFB() && ROLE === 'admin') {
       bkTried = true;
       setTimeout(() => cloudBackup(false), 15000);
@@ -1059,7 +1057,7 @@ window.__shd = () =>
       const td = n === weekByDate() && ss.find(s => s.day === t && !s.cx);
       ui.sess = (td || ss.find(s => !s.cx && done(n, s.key) < act.length) || ss[0] || {}).key || null;
     }
-    let h = announceBox() + onbBox() + missBox() + termSel() + alertsBox(false) + '<div class="strip">';
+    let h = onbBox() + missBox() + termSel() + alertsBox(false) + '<div class="strip">';
     for (let i = 1; i <= W; i++) {
       const a = dayDate(i, 0),
         b = dayDate(i, 6);
@@ -2385,9 +2383,9 @@ window.__shd = () =>
     }
   });
 
-  /* ---------- onboarding, reminders, help, contact, platform ---------- */
-  let PINFO = {};
-  const isOwner = () => false;
+  /* ---------- onboarding, reminders, help ---------- */
+  
+  
   function hasRec() {
     for (const id in S.all) {
       const w = S.all[id];
@@ -2443,17 +2441,8 @@ window.__shd = () =>
       h += `<div>أيام فاتت بدون تحضير: ${past.map(x => `<button class="lnk" data-gos="${x.n}|${esc(x.s.key)}">${x.s.gen ? '' : esc(x.s.pname) + ' '}${DAYS[x.s.day]} ${bdi(fmt(x.d))}</button>`).join('، ')}</div>`;
     return h + '</div>';
   }
-  function contactBtns() {
-    const w = waNum(PINFO.wa || ''),
-      e = (PINFO.email || '').trim();
-    if (!w && !e) return '';
-    return `<div class="acts">${w ? `<a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="https://wa.me/${w}?text=${encodeURIComponent('السلام عليكم، أنا من ' + hTitle() + ':\n')}" target="_blank" rel="noopener">واتساب صاحب المنصة</a>` : ''}${e ? `<a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="mailto:${esc(e)}?subject=${encodeURIComponent('تحضير ' + hTitle())}">إيميل صاحب المنصة</a>` : ''}</div>`;
-  }
-  function contactBox() {
-    if (!isFB() || isOwner()) return '';
-    const c = contactBtns();
-    return c ? `<h2>تواصل مع صاحب المنصة</h2><p class="mut">لأي مشكلة أو اقتراح.</p>${c}` : '';
-  }
+  
+  
   const HELP = [
     [
       'كيف أحضّر؟',
@@ -2498,113 +2487,12 @@ window.__shd = () =>
     HELP.forEach(([q, a], i) => {
       h += `<details class="panel hq"${i === 0 ? ' open' : ''}><summary><b>${q}</b></summary><p style="margin:8px 0 0">${a}</p></details>`;
     });
-    return h + contactBox();
-  }
-  function vPlatform() {
-    if (!isOwner()) return '<div class="empty">هذي الصفحة لصاحب المنصة فقط.</div>';
-    if (!ui.reg) {
-      ui.reg = 'l';
-      FBS.collection('registry')
-        .get()
-        .then(async q => {
-          const L = q.docs.map(d => Object.assign({ id: d.id }, d.data()));
-          try {
-            const g = await FBS.collectionGroup('meta').get();
-            g.docs.forEach(d => {
-              const p = String(d.ref.path || '').split('/');
-              if (p[0] !== 'halaqat' || p.length !== 4 || p[3] !== 'access') return;
-              const id = p[1];
-              if (L.some(x => x.id === id)) return;
-              const v = d.data() || {};
-              L.push({
-                id,
-                title: v.title || id,
-                admin: (v.admins || [])[0] || '',
-                created: v.t || 0,
-                students: 0,
-                sups: (v.admins || []).length + (v.editors || []).length + (v.viewers || []).length,
-                pending: true,
-                legacy: true
-              });
-            });
-          } catch (e) {}
-          ui.reg = L;
-          render();
-        })
-        .catch(e => {
-          ui.reg = { err: (e && e.code) || 'err' };
-          render();
-        });
-    }
-    let h =
-      '<h1>لوحة المنصة</h1><p class="mut" style="margin:6px 0 0">كل الحلقات اللي تستخدم الموقع. الأرقام تتحدث لما يفتح معلم الحلقة الموقع.</p>';
-    if (ui.reg === 'l') return h + '<div class="empty">جاري التحميل…</div>';
-    if (ui.reg.err)
-      return (
-        h +
-        `<div class="note">تعذّر التحميل${ui.reg.err === 'permission-denied' ? ': قواعد الحماية تحتاج تحديث.' : '.'}</div><div class="acts"><button class="btn g" data-plat="reload">إعادة المحاولة</button></div>`
-      );
-    const L = ui.reg.slice().sort((a, b) => (b.last || 0) - (a.last || 0)),
-      wk = Date.now() - 7 * 864e5,
-      tS = L.reduce((a, x) => a + (x.students || 0), 0),
-      tU = L.reduce((a, x) => a + (x.sups || 0), 0);
-    h += `<div class="kpis"><div class="kpi"><b>${L.length}</b>حلقة</div><div class="kpi"><b>${L.filter(x => (x.last || 0) > wk).length}</b>نشطة آخر أسبوع</div><div class="kpi"><b>${tS}</b>طالب</div><div class="kpi"><b>${tU}</b>معلم</div></div>`;
-    const PD = L.filter(x => x.pending && !x.off);
-    if (PD.length)
-      h +=
-        `<h2>تنتظر موافقتك (${PD.length})</h2>` +
-        PD.map(
-          x =>
-            `<div class="srow trow req"><span><b>${esc(x.title || x.id)}</b><br><span class="mut lat" dir="ltr">${esc(x.id)} · ${esc(x.admin || '')}</span></span><span class="mut">${x.created ? fmt(new Date(x.created)) : ''}</span><span class="acts"><button class="btn s" data-pa="ok" data-id="${esc(x.id)}">موافقة</button><button class="btn dg s" data-pa="del" data-id="${esc(x.id)}">رفض وحذف</button></span></div>`
-        ).join('');
-    h += `<h2>إعلان لكل الحلقات</h2><p class="mut" style="margin:0 0 6px">يطلع فوق عند كل المعلمين في كل الحلقات، ويقدر كل واحد يخفيه.</p><div class="form" style="grid-template-columns:minmax(0,1fr)"><textarea id="nwT" style="min-height:70px" placeholder="مثلاً: نزل تحديث جديد، حدّثوا الصفحة مرتين">${esc(NEWS.text || '')}</textarea></div><div class="acts" style="margin-top:6px"><button class="btn" data-pa="news">نشر</button>${NEWS.text ? '<button class="btn g" data-pa="newsx">إزالة الإعلان</button>' : ''}</div><h2>كل الحلقات</h2>`;
-    h +=
-      '<div class="scroll"><table><thead><tr><th class="n">الحلقة</th><th>الطلاب</th><th>المعلمون</th><th>أُنشئت</th><th>آخر نشاط</th><th></th></tr></thead><tbody>';
-    L.forEach(x => {
-      const u = location.origin + location.pathname + '?h=' + x.id;
-      h += `<tr${x.off ? ' class="offr"' : ''}><td class="n"><b>${esc(x.title || x.id)}</b><div class="mut lat" dir="ltr" style="font-size:16px">${esc(x.id)} · ${esc(x.admin || '')}</div></td><td>${x.students || 0}</td><td>${x.sups || 0}</td><td>${x.created ? fmt(new Date(x.created)) : '—'}</td><td>${x.last ? fmt(new Date(x.last)) : '—'}</td><td>${x.id === 'wtd' ? '<span class="mut">حلقتك</span>' : `<button class="xb" data-plat="off" data-id="${esc(x.id)}">${x.off ? 'تفعيل' : 'إيقاف'}</button> <button class="xb" data-pa="del" data-id="${esc(x.id)}">حذف</button>`}${x.off ? ' <span class="tag warn">موقوفة</span>' : x.pending ? ' <span class="tag">تنتظر</span>' : ''}</td></tr>`;
-    });
-    h += '</tbody></table></div>';
-    h += `<h2>بيانات التواصل</h2><p class="mut">تظهر للحلقات الثانية في الإعدادات ودليل الاستخدام، وفي صفحة الحلقة الموقوفة.</p><div class="form" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto"><input type="text" id="pWa" dir="ltr" inputmode="tel" placeholder="رقم الواتساب 9665…" value="${esc(PINFO.wa || '')}"><input type="email" id="pEm" dir="ltr" placeholder="الإيميل" value="${esc(PINFO.email || '')}"><button class="btn" data-plat="info">حفظ</button></div>`;
-    h += `<h2 hidden>استهلاك Firebase</h2><p>الخطة المجانية تسمح بحوالي ٥٠ ألف قراءة و٢٠ ألف كتابة باليوم. إذا قربت منها انتقل لخطة Blaze، وغالباً تكلفتها بسيطة.</p><div class="acts"><a class="btn g" style="display:inline-flex;align-items:center;text-decoration:none" href="https://console.firebase.google.com/project/wtd-halaqa/firestore/usage" target="_blank" rel="noopener">فتح صفحة الاستهلاك</a></div>`;
     return h;
   }
-  async function regSync() {
-    return;
-    if (!isFB() || readOnly || !ready || regSync.busy) return;
-    const k = 'msh-reg-' + HIDN(),
-      A = (typeof ACC !== 'undefined' && ACC) || {};
-    const d = {
-        title: hTitle(),
-        students: AS().length,
-        sups: (A.admins || []).length + (A.editors || []).length + (A.viewers || []).length,
-        admin: (A.admins || [])[0] || ''
-      },
-      sig = JSON.stringify(d);
-    let o = {};
-    try {
-      o = JSON.parse(localStorage.getItem(k) || '{}') || {};
-    } catch (e) {}
-    if (o.s === sig && Date.now() - (o.t || 0) < 6 * 36e5) return;
-    try {
-      localStorage.setItem(k, JSON.stringify({ s: sig, t: Date.now() }));
-    } catch (e) {}
-    d.last = Date.now();
-    const r = FBS.doc('registry/' + HIDN());
-    regSync.busy = 1;
-    setTimeout(() => (regSync.busy = 0), 3000);
-    try {
-      const x = await r.get();
-      if (!x.exists) {
-        d.created = Date.now();
-        d.off = false;
-        d.pending = HIDN() !== 'wtd';
-      }
-      await r.set(d, { merge: true });
-    } catch (e) {}
-  }
+  
+  
   main.addEventListener('click', async e => {
-    const t = e.target.closest('[data-onb],[data-gos],[data-plat]');
+    const t = e.target.closest('[data-onb],[data-gos]');
     if (!t) return;
     if (t.dataset.gos) {
       const p = t.dataset.gos.split('|');
@@ -2625,47 +2513,7 @@ window.__shd = () =>
       render();
       return;
     }
-    if (!isOwner()) return;
-    const a = t.dataset.plat;
-    if (a === 'reload') {
-      ui.reg = null;
-      render();
-      return;
-    }
-    if (a === 'off') {
-      const x = (ui.reg || []).find(y => y.id === t.dataset.id);
-      if (!x) return;
-      if (
-        !(await ask(
-          (x.off ? 'تفعيل ' : 'إيقاف ') +
-            '«' +
-            (x.title || x.id) +
-            '»؟' +
-            (x.off ? '' : ' معلميها ما راح يقدرون يدخلون أو يعدلون لين تفعّلها.'),
-          x.off ? 'تفعيل' : 'إيقاف'
-        ))
-      )
-        return;
-      try {
-        await FBS.doc('registry/' + x.id).set({ off: !x.off }, { merge: true });
-        x.off = !x.off;
-        toast(x.off ? 'أُوقفت الحلقة' : 'تفعّلت الحلقة');
-        render();
-      } catch (y) {
-        toast('تعذّر الحفظ');
-      }
-      return;
-    }
-    if (a === 'info') {
-      const d = { wa: $('#pWa').value.trim(), email: $('#pEm').value.trim() };
-      try {
-        await FBS.doc('platform/info').set(d);
-        PINFO = d;
-        toast('تم الحفظ');
-      } catch (y) {
-        toast('تعذّر الحفظ');
-      }
-    }
+    
   });
 
   /* ---------- batch 3: trash, merge, fields, quick mode, monthly, notes, toasts ---------- */
@@ -3027,27 +2875,13 @@ window.__shd = () =>
       'التقرير-الشهري-' + HM[m - 1] + '-' + y
     );
   }
-  let NEWS = {};
-  function announceBox() {
-    if (!isFB() || !NEWS.text) return '';
-    let dis = '';
-    try {
-      dis = localStorage.getItem('msh-news') || '';
-    } catch (e) {}
-    if (dis === String(NEWS.t)) return '';
-    return `<div class="note news"><span><b>من إدارة المنصة:</b> ${esc(NEWS.text)}</span><button class="lnk" data-newsx="${esc(String(NEWS.t))}">إخفاء</button></div>`;
-  }
+  
+  
   main.addEventListener('click', async e => {
-    const t = e.target.closest('[data-quick],[data-mrep],[data-trr],[data-sort],[data-ord],[data-fadd],[data-fdel],[data-newsx]');
+    const t = e.target.closest('[data-quick],[data-mrep],[data-trr],[data-sort],[data-ord],[data-fadd],[data-fdel]');
     if (!t) return;
     const D = t.dataset;
-    if (D.newsx) {
-      try {
-        localStorage.setItem('msh-news', D.newsx);
-      } catch (x) {}
-      render();
-      return;
-    }
+    
     if (D.mrep) {
       openMonthly();
       return;
@@ -3191,28 +3025,8 @@ window.__shd = () =>
     render();
   }
 
-  /* ---------- batch 3 (Firebase): templates, invites, cloud backups, transfer, activity, platform admin ---------- */
-  const TPL = {
-    daily: {
-      n: 'حلقة تحفيظ يومية',
-      programs: [{ id: 'halaqa', name: 'الحلقة', days: [0, 1, 2, 3, 4], tasmee: true }],
-      batches: [{ id: 'b1', name: 'المجموعة الأولى' }]
-    },
-    youth: {
-      n: 'برنامج شباب أسبوعي',
-      programs: [{ id: 'prog', name: 'البرنامج الأسبوعي', days: [2] }],
-      batches: [{ id: 'b1', name: 'المجموعة الأولى' }]
-    },
-    summer: {
-      n: 'دورة صيفية',
-      programs: [{ id: 'course', name: 'الدورة', days: [0, 1, 2, 3, 4], tasmee: true }],
-      batches: [
-        { id: 'b1', name: 'المستوى الأول' },
-        { id: 'b2', name: 'المستوى الثاني' }
-      ]
-    },
-    wtd: { n: 'مثل وتد: حلقة وبرنامج الثلاثاء ونهاية الأسبوع', programs: DEF.programs, batches: DEF.batches }
-  };
+  /* ---------- batch 3 (Firebase): templates, invites, cloud backups, transfer, activity ---------- */
+  
   const RN = { editors: 'معلم', viewers: 'اطلاع فقط' };
   function invURL(c) {
     return location.origin + location.pathname + '?' + (HIDN() === 'wtd' ? '' : 'h=' + HIDN() + '&') + 'inv=' + c;
@@ -3357,23 +3171,7 @@ window.__shd = () =>
       toast('تعذّر الاسترجاع');
     }
   }
-  async function delHalaqa(id) {
-    const base = 'halaqat/' + id + '/';
-    for (const c of ['app', 'weeks', 'log', 'requests', 'invites', 'backups']) {
-      try {
-        const q = await FBS.collection(base + c).get();
-        for (const d of q.docs) await d.ref.delete();
-      } catch (e) {}
-    }
-    try {
-      const q = await FBS.collection('portal').where('hid', '==', id).get();
-      for (const d of q.docs) await d.ref.delete();
-    } catch (e) {}
-    try {
-      await FBS.doc(base + 'meta/access').delete();
-    } catch (e) {}
-    await FBS.doc('registry/' + id).delete();
-  }
+  
   main.addEventListener('click', async e => {
     const t = e.target.closest('[data-inv],[data-bk],[data-xfer],[data-pa]');
     if (!t || readOnly) return;
@@ -3455,61 +3253,7 @@ window.__shd = () =>
       }
       return;
     }
-    if (D.pa && isOwner()) {
-      const id = D.id,
-        x = (ui.reg || []).find(y => y.id === id);
-      if (D.pa === 'ok') {
-        try {
-          await FBS.doc('registry/' + id).set(
-            x && x.legacy
-              ? {
-                  title: x.title,
-                  admin: x.admin,
-                  created: x.created || Date.now(),
-                  last: 0,
-                  students: 0,
-                  sups: x.sups,
-                  off: false,
-                  pending: false
-                }
-              : { pending: false },
-            { merge: true }
-          );
-          if (x) delete x.legacy;
-          if (x) x.pending = false;
-          toast('تمت الموافقة');
-          render();
-        } catch (y) {
-          toast('تعذّر');
-        }
-        return;
-      }
-      if (D.pa === 'del') {
-        if (!(await ask('حذف «' + ((x && x.title) || id) + '» نهائياً مع كل طلابها وتحضيرها؟ ما يمكن التراجع.', 'حذف نهائي'))) return;
-        toast('جاري الحذف…');
-        try {
-          await delHalaqa(id);
-          ui.reg = (ui.reg || []).filter(y => y.id !== id);
-          toast('حُذفت الحلقة');
-          render();
-        } catch (y) {
-          toast('تعذّر الحذف');
-        }
-        return;
-      }
-      if (D.pa === 'news' || D.pa === 'newsx') {
-        const v = D.pa === 'newsx' ? '' : $('#nwT').value.trim(),
-          d = v ? { text: v, t: Date.now() } : {};
-        try {
-          await FBS.doc('platform/news').set(d);
-          NEWS = d;
-          toast(v ? 'نُشر الإعلان' : 'أُزيل الإعلان');
-          render();
-        } catch (y) {
-          toast('تعذّر');
-        }
-      }
-    }
+    
   });
 
   /* ================= الحفظ والمراجعة ================= */
@@ -5108,7 +4852,6 @@ window.__shd = () =>
   }
   function vSettingsLite() {
     return (
-      announceBox() +
       '<h1>الإعدادات</h1><div class="acts" style="margin:8px 0 0"><a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="#help">دليل الاستخدام</a></div><h2>المظهر</h2><div class="tseg" role="group" aria-label="المظهر">' +
       [
         ['auto', 'تلقائي حسب الجوال'],
@@ -5130,13 +4873,8 @@ window.__shd = () =>
     const d = readOnly ? ' disabled' : '',
       t = TERM();
     let h =
-      announceBox() +
       '<h1>الإعدادات</h1><div class="acts" style="margin:8px 0 0"><a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="#help">دليل الاستخدام</a>' +
-      (isOwner()
-        ? '<a class="btn s" style="display:inline-flex;align-items:center;text-decoration:none" href="#platform">لوحة المنصة</a>'
-        : '') +
       '</div>' +
-      contactBox() +
       '<h2>المظهر</h2><div class="tseg" role="group" aria-label="المظهر">' +
       [
         ['auto', 'تلقائي حسب الجوال'],
@@ -6988,8 +6726,7 @@ window.__shd = () =>
     if (ae && main.contains(ae) && ae.blur) ae.blur();
     deferRender = false;
     const h = location.hash.slice(1);
-    ui.view = ['take', 'stats', 'cases', 'students', 'settings', 'help', 'platform'].includes(h) ? h : 'take';
-    if (ui.view === 'platform') ui.reg = null;
+    ui.view = ['take', 'stats', 'cases', 'students', 'settings', 'help'].includes(h) ? h : 'take';
     render();
     window.scrollTo(0, 0);
     csFocusNow();
@@ -8251,25 +7988,11 @@ window.__shd = () =>
     'appId': '1:700972616042:web:e0ef0e33aece931eaa3d13'
   };
   const HIDV = 'wtd';
-  const HIDV0 = (() => {
-    const ok = x => !!x && /^[a-z0-9][a-z0-9-]{2,29}$/.test(x),
-      q = new URLSearchParams(location.search).get('h');
-    if (ok(q)) {
-      try {
-        localStorage.setItem('msh-hid', q);
-      } catch (e) {}
-      return q;
-    }
-    try {
-      const v = localStorage.getItem('msh-hid');
-      if (ok(v)) return v;
-    } catch (e) {}
-    return 'wtd';
-  })();
-  const NEWH = false;
+  
+  
   const INV = (new URLSearchParams(location.search).get('inv') || '').replace(/[^a-z0-9]/gi, '').slice(0, 40);
   let INVD = null;
-  const HP = p => (HIDV === 'wtd' ? p : 'halaqat/' + HIDV + '/' + p);
+  const HP = p => p;
   let REQS = [];
   let FBA = null,
     FBS = null,
@@ -8318,7 +8041,7 @@ window.__shd = () =>
     let b = '';
     if (kind === 'loading') b = `<p class="mut">${esc(extra || 'جاري التحميل…')}</p>`;
     else if (kind === 'login')
-      b = `<h1>${NEWH ? 'حلقة جديدة' : 'تسجيل الدخول'}</h1><p class="mut">${NEWH ? 'سجّل دخول أو سوّ حساب جديد، وبعدها تنشئ مساحة حلقتك.' : 'كل معلم يدخل برقم جواله وكلمة مروره.'}</p>
+      b = `<h1>تسجيل الدخول</h1><p class="mut">كل معلم يدخل برقم جواله وكلمة مروره.</p>
   <label class="af">رقم الجوال<input type="text" id="aEm" autocomplete="username" inputmode="tel" dir="ltr" placeholder="05xxxxxxxx"></label>
   <label class="af">كلمة المرور<input type="password" id="aPw" autocomplete="current-password" dir="ltr"></label>
   <div class="aerr" id="aErr" role="alert"></div>
@@ -8339,34 +8062,8 @@ window.__shd = () =>
       b = `<h1>طلب انضمام</h1><p>حسابك <b dir="ltr">${em}</b> جاهز. اكتب اسمك وأرسل طلب انضمام، ويوافق عليه المدير.</p>
   <label class="af">اسمك<input type="text" id="aNm" autocomplete="name" placeholder="مثلاً: أبو خالد"></label>
   <div class="aerr" id="aErr" role="alert"></div><div class="acts"><button class="btn" data-au="req">أرسل الطلب</button><button class="btn g" data-au="out">خروج</button></div>`;
-    else if (kind === 'newh')
-      b = `<h1>حلقة جديدة</h1><p>سوّ مساحة خاصة لحلقتك، طلابها وتحضيرها منفصلين تماماً، وتكون أنت معلمها الرئيسي.</p>
-  <label class="af">اسم الحلقة<input type="text" id="nT" placeholder="مثلاً: حلقة الفرقان" autocomplete="off"></label>
-  <label class="af">نوع الحلقة: يضبط البرامج والأيام مبدئياً، وتقدر تعدلها بعدين<select id="nTpl">${Object.keys(TPL)
-    .map(k => `<option value="${k}">${TPL[k].n}</option>`)
-    .join('')}</select></label>
-  <label class="af">رابط الحلقة: حروف إنجليزية صغيرة وأرقام<input type="text" id="nS" dir="ltr" placeholder="alfurqan" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-  <p class="mut lat" dir="ltr" id="nU" style="margin:0 0 10px;word-break:break-all">${esc(location.origin + location.pathname)}?h=…</p>
-  <label class="af">اسمك<input type="text" id="aNm" autocomplete="name" placeholder="مثلاً: أبو خالد"></label>
-  <div class="aerr" id="aErr" role="alert"></div><div class="acts"><button class="btn" data-au="mkh">إنشاء الحلقة</button>${HIDV !== 'wtd' || true ? `<a class="btn g" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(location.pathname)}">رجوع</a>` : ''}<button class="btn g" data-au="out">خروج</button></div>`;
-    else if (kind === 'pending') {
-      b = `<h1>بانتظار موافقة المنصة</h1><p>حلقتك جاهزة، وبتنفتح لك أول ما يوافق عليها صاحب المنصة. الصفحة تتحدث لحالها.</p>${contactBtns()}<div class="acts" style="margin-top:8px"><button class="btn g" data-au="out">خروج</button></div>`;
-      if (!authView.pw) {
-        authView.pw = 1;
-        FBS.doc('registry/' + HIDV).onSnapshot(
-          x => {
-            const d = x.exists ? x.data() : null;
-            if (d && !d.pending && !d.off) location.reload();
-          },
-          () => {}
-        );
-      }
-    } else if (kind === 'invite')
+    else if (kind === 'invite')
       b = `<h1>دعوة للانضمام</h1><p>تمت دعوتك لـ«${esc((ACC && ACC.title) || (HIDV === 'wtd' ? 'حلقات جامع محمد بن سلطان' : HIDV))}» بصلاحية <b>${INVD && INVD.role === 'viewers' ? 'اطلاع فقط' : 'معلم'}</b>.</p><label class="af">اسمك<input type="text" id="aNm" autocomplete="name" placeholder="مثلاً: أبو خالد"></label><div class="aerr" id="aErr" role="alert"></div><div class="acts"><button class="btn" data-au="join">انضمام</button><button class="btn g" data-au="out">خروج</button></div>`;
-    else if (kind === 'off')
-      b = `<h1>الحلقة موقوفة</h1><p>هذي الحلقة موقوفة حالياً من إدارة المنصة. للاستفسار تواصل مع صاحب المنصة.</p>${contactBtns()}<div class="acts" style="margin-top:8px"><button class="btn g" data-au="out">خروج</button></div>`;
-    else if (kind === 'nohalaqa')
-      b = `<h1>الحلقة غير موجودة</h1><p>ما فيه حلقة بهذا الرابط. تأكد من الرابط من معلم حلقتك، أو أنشئ حلقة جديدة.</p><div class="acts"><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(location.pathname)}?new">أنشئ حلقة جديدة</a><button class="btn g" data-au="out">خروج</button></div>`;
     else if (kind === 'waiting')
       b = `<h1>طلبك وصل</h1><p>أرسلنا طلبك للمعلم الرئيسي. أول ما يوافق تدخل الموقع تلقائياً، وتقدر تسكّر الصفحة وترجع لها بعدين.</p><p class="mut" dir="ltr">${em}</p>
   <div class="acts"><button class="btn g" data-au="recheck">تحقق الحين</button><button class="btn g" data-au="out">خروج</button></div>`;
@@ -8485,64 +8182,6 @@ window.__shd = () =>
       } else if (a === 'recheck') {
         authView('loading');
         fbRoute();
-      } else if (a === 'mkh') {
-        const t = (($('#nT') || {}).value || '').trim(),
-          sl = (($('#nS') || {}).value || '').trim().toLowerCase(),
-          nm = (($('#aNm') || {}).value || '').trim(),
-          e = authUser.email.toLowerCase();
-        if (!t) return aMsg('اكتب اسم الحلقة');
-        if (!/^[a-z0-9][a-z0-9-]{2,29}$/.test(sl)) return aMsg('الرابط لازم ٣ حروف أو أكثر: حروف إنجليزية صغيرة وأرقام وشرطة (-) فقط');
-        if (['wtd', 'demo', 'new', 'admin', 'www'].includes(sl)) return aMsg('هذا الرابط محجوز، اختر غيره');
-        if (!nm) return aMsg('اكتب اسمك');
-        aMsg('جاري الإنشاء…', 1);
-        const base = 'halaqat/' + sl + '/';
-        try {
-          const x = await tmo(FBS.doc(base + 'meta/access').get(), 15000, 'timeout');
-          if (x.exists) return aMsg('هذا الرابط مستخدم لحلقة ثانية، اختر غيره');
-        } catch (x) {
-          if (x && x.code === 'permission-denied') return aMsg('هذا الرابط مستخدم لحلقة ثانية، اختر غيره');
-          if (x && x.code === 'timeout') return aMsg('تعذّر الاتصال، حاول مرة ثانية');
-        }
-        const tp = ($('#nTpl') || {}).value || 'daily';
-        try {
-          await tmo(
-            FBS.doc(base + 'meta/access').set({
-              admins: [e],
-              editors: [],
-              viewers: [],
-              names: { [e]: nm },
-              title: t,
-              tpl: tp,
-              t: Date.now()
-            }),
-            20000,
-            'timeout'
-          );
-          await tmo(
-            FBS.doc('registry/' + sl).set({
-              title: t,
-              admin: e,
-              created: Date.now(),
-              last: Date.now(),
-              students: 0,
-              sups: 1,
-              off: false,
-              pending: true
-            }),
-            20000,
-            'timeout'
-          );
-        } catch (x) {
-          return aMsg(
-            x && x.code === 'permission-denied'
-              ? 'قاعدة البيانات رفضت: قواعد الحماية تحتاج تحديث للحلقات الجديدة.'
-              : 'تعذّر الإنشاء، حاول مرة ثانية'
-          );
-        }
-        try {
-          localStorage.setItem('msh-hid', sl);
-        } catch (x) {}
-        location.href = location.pathname + '?h=' + sl;
       } else if (a === 'join') {
         const nm = (($('#aNm') || {}).value || '').trim(),
           e = authUser.email.toLowerCase();
@@ -8636,8 +8275,7 @@ window.__shd = () =>
       }
     }
     const em = u.email.toLowerCase();
-    if (NEWH) return authView('newh');
-    if (!a.exists) return authView(HIDV === 'wtd' ? 'first' : 'nohalaqa');
+    if (!a.exists) return authView('first');
     ACC = a.data();
     ROLE = (ACC.admins || []).includes(em)
       ? 'admin'
@@ -8681,43 +8319,6 @@ window.__shd = () =>
         r = await tmo(FBS.doc(HP('requests/' + e)).get(), 15000, 'timeout');
       } catch (x) {}
       return authView(r && r.exists ? 'waiting' : 'denied', INV ? 'رابط الدعوة منتهي أو موقوف، اطلب رابط جديد أو أرسل طلب انضمام.' : '');
-    }
-    await Promise.all([
-      tmo(FBS.doc('platform/info').get(), 8000, 'timeout')
-        .then(x => {
-          PINFO = x.exists ? x.data() || {} : {};
-        })
-        .catch(() => {}),
-      tmo(FBS.doc('platform/news').get(), 8000, 'timeout')
-        .then(x => {
-          NEWS = x.exists ? x.data() || {} : {};
-        })
-        .catch(() => {})
-    ]);
-    if (HIDV !== 'wtd') {
-      try {
-        const g = await tmo(FBS.doc('registry/' + HIDV).get(), 10000, 'timeout');
-        if (!g.exists) {
-          if (ROLE === 'admin') {
-            try {
-              await FBS.doc('registry/' + HIDV).set({
-                title: ACC.title || '',
-                admin: em,
-                created: Date.now(),
-                last: Date.now(),
-                students: 0,
-                sups: 1,
-                off: false,
-                pending: true
-              });
-            } catch (x) {}
-          }
-          return authView('pending');
-        }
-        const R0 = g.data() || {};
-        if (R0.off) return authView('off');
-        if (R0.pending) return authView('pending');
-      } catch (x) {}
     }
     fbStarted = true;
     AUTHV = null;
@@ -8826,14 +8427,6 @@ window.__shd = () =>
     if (e.key === 'Enter' && AUTHV && (e.target.id === 'sPin' || e.target.id === 'sNum')) {
       e.preventDefault();
       authAct('stin');
-    }
-  });
-  main.addEventListener('input', e => {
-    if (e.target.id === 'nS') {
-      const v = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
-      if (v !== e.target.value) e.target.value = v;
-      const u = $('#nU');
-      if (u) u.textContent = location.origin + location.pathname + '?h=' + (v || '…');
     }
   });
 
@@ -9346,59 +8939,16 @@ window.__shd = () =>
     ['admins', 'sups', 'editors', 'viewers'].forEach(k => (A[k] = (A[k] || []).filter(x => x !== e)));
   };
   async function fbInit() {
-    if (true) {
-      S.cfg = norm({
-        title: (ACC && ACC.title) || '',
-        terms: [{ id: 't1', name: 'الفصل الحالي', start: iso(sunday(new Date())), weeks: 1 }],
-        cur: 't1'
-      });
-      CFGX = true;
-      saveCfg();
-      saveSt();
-      render();
-      return;
-    }
-    const raw = (() => {
-      try {
-        return JSON.parse(localStorage.getItem(LS) || 'null');
-      } catch (e) {
-        return null;
-      }
-    })();
-    const cnt = v => {
-      let n = 0;
-      Object.values((v && v.all) || {}).forEach(w => Object.values(w.rec || {}).forEach(r => (n += Object.keys(r).length)));
-      return n;
-    };
-    const o = document.createElement('div');
-    o.className = 'ov';
-    o.style.zIndex = 25;
-    o.innerHTML = `<div class="dlg"><h2 style="margin:0 0 8px">قاعدة البيانات فاضية</h2><p>هذي أول مرة. وش ترفع لها؟</p><div class="acts" style="flex-direction:column;align-items:stretch">${raw && raw.cfg ? `<button class="btn" data-x="dev">التحضير اللي في هذا الجهاز (${cnt(raw)} حالة)</button>` : ''}<button class="btn g" data-x="seed">تحضير الشيت الأصلي (${cnt({ all: SEED_ALL })} حالة)</button></div></div>`;
-    o.addEventListener('click', e => {
-      const x = e.target.dataset.x;
-      if (!x) return;
-      if (x === 'dev') {
-        S.cfg = norm(raw.cfg);
-        S.students = raw.students || [];
-        S.all = raw.all || {};
-        S.bonus = raw.bonus || [];
-      } else {
-        S.cfg = norm(clone(SEED_CFG));
-        S.students = SEED.slice();
-        S.all = clone(SEED_ALL);
-        S.bonus = [];
-      }
-      CFGX = true;
-      saveCfg();
-      saveSt();
-      saveBn();
-      Object.keys(S.all).forEach(id => persist('weeks/' + id, () => S.all[id]));
-      log('تهيئة قاعدة البيانات');
-      o.remove();
-      toast('تم رفع البيانات');
-      render();
+    // قاعدة بيانات فاضية: إعدادات مبدئية بفصل واحد يبدأ هذا الأسبوع
+    S.cfg = norm({
+      title: (ACC && ACC.title) || '',
+      terms: [{ id: 't1', name: 'الفصل الحالي', start: iso(sunday(new Date())), weeks: 1 }],
+      cur: 't1'
     });
-    document.body.appendChild(o);
+    CFGX = true;
+    saveCfg();
+    saveSt();
+    render();
   }
 
   /* ---------- start ---------- */
