@@ -1941,6 +1941,7 @@ window.__shd = () =>
           rk = peers.findIndex(x => x.s.id === st.id) + 1;
         return {
           pl: planPortal(st),
+          plr: planPortal(st, true),
           rk: rk || 0,
           rkn: peers.length,
           hz: hzPortal(st),
@@ -1971,7 +1972,7 @@ window.__shd = () =>
     let h = `<div class="portal">${preview ? '<div class="note">معاينة: هذي الصفحة اللي يشوفها ولي الأمر لما يفتح رابطه الخاص.</div>' : ''}
  <div class="phero">${d.logo ? `<img src="${esc(d.logo)}" alt="">` : '<img src="mathani-logo.svg" alt="" class="lt"><img src="mathani-logo-dark.svg" alt="" class="dkl">'}<div><div class="mut">${esc(d.title)} · ${esc(d.term || '')}</div><h1>${esc(d.name)}</h1><div class="mut">${esc(d.batch || '')}</div></div></div>
  ${stuMe() === PTOK ? '<div class="acts" style="justify-content:flex-end;margin-bottom:8px"><button class="btn g s" data-stuout="1">تسجيل خروج</button></div>' : ''}${d.hz && d.hz.hw ? hwHTML(d.hz.hw) : ''}<div class="kpis"><div class="kpi"><b>${pctT(d.pct)}</b>نسبة الحضور</div><div class="kpi"><b>${num(d.pts || 0)}</b>مجموع النقاط</div>${d.rk ? `<div class="kpi"><b>${ar(d.rk)} من ${ar(d.rkn)}</b>الترتيب في الحلقة</div>` : ''}${tas ? `<div class="kpi"><b>${d.ty}/${tas}</b>مرات التسميع</div>` : ''}</div>
- <div class="sum">${ST.map(x => `<span class="pill" style="--c:${x.hex};background:var(--card)"><span class="dot"></span>${x.l}: ${(d.c || {})[x.k] || 0}</span>`).join('')}</div>${(d.sibs || []).length ? `<div class="note tip"><span>إخوانه في الحلقة:</span><span class="acts">${d.sibs.map(x => `<a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(location.pathname)}#p-${esc(x.t)}">${esc(x.n)}</a>`).join('')}</span></div>` : ''}${d.pl ? planPortalHTML(d.pl) : ''}${d.hz ? hzPortalHTML(d.hz) : ''}<h2>السجل أسبوعاً بأسبوع</h2>`;
+ <div class="sum">${ST.map(x => `<span class="pill" style="--c:${x.hex};background:var(--card)"><span class="dot"></span>${x.l}: ${(d.c || {})[x.k] || 0}</span>`).join('')}</div>${(d.sibs || []).length ? `<div class="note tip"><span>إخوانه في الحلقة:</span><span class="acts">${d.sibs.map(x => `<a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(location.pathname)}#p-${esc(x.t)}">${esc(x.n)}</a>`).join('')}</span></div>` : ''}${d.pl ? planPortalHTML(d.pl) : ''}${d.plr ? planPortalHTML(d.plr, 'خطة المراجعة') : ''}${d.hz ? hzPortalHTML(d.hz) : ''}<h2>السجل أسبوعاً بأسبوع</h2>`;
     if (!(d.weeks || []).length) h += '<p class="mut">ما فيه تحضير مسجّل للحين.</p>';
     (d.weeks || []).forEach(w => {
       h += `<div class="wk"><b>الأسبوع ${w.n} <span class="mut">${esc(w.f || '')} – ${esc(w.t || '')}</span></b>`;
@@ -3419,6 +3420,15 @@ window.__shd = () =>
             .join(' + ')
         )}${P.prev.length ? ' · <span class="mut">تثبيت ' + ar(P.prev.length) + ' مقاطع</span>' : ''}</span>`;
     }
+    if (!h && plOf(st.id, true)) {
+      const P = planAt(st, dayDate(n, s.day), true);
+      if (P)
+        t += `<span class="hzc"><b>ورد المراجعة:</b> ${esc(
+          segTxt(P.seg)
+            .map(r => r.pg + ' · ' + r.ay)
+            .join(' + ')
+        )}</span>`;
+    }
     if (h && okR(h.n))
       t += `<span class="hzc"><b>حفظ:</b> ${esc(hzTxt(h, 'n'))}${h.ng ? ` <i style="--c:${GRM[h.ng].hex}">${GRM[h.ng].l}</i>` : ''}${+h.ne ? ` · ${ar(h.ne)} خطأ` : ''}${+h.nt ? ` · ${ar(h.nt)} تنبيه` : ''}</span>`;
     if (h && okR(h.r))
@@ -3454,7 +3464,8 @@ window.__shd = () =>
       return;
     }
     const h = clone(hzOf(n, s.key)[sid] || {});
-    const PA = plOf(sid) ? planAt(st, dayDate(n, s.day)) : null;
+    const PA = plOf(sid) ? planAt(st, dayDate(n, s.day)) : null,
+      PR = plOf(sid, true) ? planAt(st, dayDate(n, s.day), true) : null;
     let n2 = h.n2 || null,
       r2 = h.r2 || null,
       rPre = null;
@@ -3462,6 +3473,11 @@ window.__shd = () =>
       const R = segTxt(PA.seg);
       h.n = R[0].rng;
       if (R.length > 1) n2 = R.slice(1).map(r => r.rng);
+    }
+    if (PR && !okR(h.r)) {
+      const RR = segTxt(PR.seg).map(r => r.rng);
+      h.r = RR[0];
+      if (RR.length > 1) r2 = RR.slice(1);
     }
     if (PA && !okR(h.r) && PA.prev.length) {
       const RR = [];
@@ -3483,7 +3499,7 @@ window.__shd = () =>
     o.className = 'ov';
     let G = { n: h.ng || '', r: h.rg || '' };
     o.innerHTML = `<div class="dlg hzd"><div class="phead"><div><h2 style="margin:0">${esc(st.name)}</h2><div class="mut">${s.gen ? '' : esc(s.pname) + ' · '}${DAYS[s.day]} ${bdi(fmt(dayDate(n, s.day)))}${L ? ' · آخر حفظ: ' + esc(rngTxt(L.h.n)) : ''}</div></div><button class="btn g" data-x="close">إغلاق</button></div>
- ${PA ? segHTML(PA.seg, 'ورد الخطة اليوم') + thHTML(PA.prev, PA.N) : ''}${hzRangeHTML('n', nr, 'الحفظ الجديد')}<div class="mut" id="n2i">${n2 ? 'ويشمل أيضاً: ' + esc(n2.map(rngTxt).join(' + ')) : ''}</div>${gradeHTML('n', G.n, h.ne, h.nt || 0)}<hr>${hzRangeHTML('r', h.r, 'المراجعة')}<div class="mut">${r2 ? 'ويشمل أيضاً: ' + esc(r2.map(rngTxt).join(' + ')) : ''}</div>${gradeHTML('r', G.r, h.re, null)}<hr>${hwBlock(h, nr, PA)}
+ ${PA ? segHTML(PA.seg, 'ورد الخطة اليوم') + thHTML(PA.prev, PA.N) : ''}${PR ? segHTML(PR.seg, 'ورد المراجعة اليوم') : ''}${hzRangeHTML('n', nr, 'الحفظ الجديد')}<div class="mut" id="n2i">${n2 ? 'ويشمل أيضاً: ' + esc(n2.map(rngTxt).join(' + ')) : ''}</div>${gradeHTML('n', G.n, h.ne, h.nt || 0)}<hr>${hzRangeHTML('r', h.r, 'المراجعة')}<div class="mut">${r2 ? 'ويشمل أيضاً: ' + esc(r2.map(rngTxt).join(' + ')) : ''}</div>${gradeHTML('r', G.r, h.re, null)}<hr>${hwBlock(h, nr, PA)}
  <div class="acts" style="margin-top:12px"><button class="btn" data-x="save">حفظ</button>${hzOf(n, s.key)[sid] ? '<button class="btn dg" data-x="del">مسح السجل</button>' : ''}</div></div>`;
     const num = id => {
       const v = parseInt(toL(($('#' + id) || {}).value || ''), 10);
@@ -4378,12 +4394,12 @@ window.__shd = () =>
     }
     return out;
   }
-  function planAt(st, date) {
-    const segs = planSegs(st, 16),
+  function planAt(st, date, rv) {
+    const segs = planSegs(st, 16, rv),
       k = iso(date),
       i = segs.findIndex(x => x.iso === k);
     if (i < 0) return null;
-    const N = tNof(st);
+    const N = rv ? 0 : tNof(st);
     return { seg: segs[i], prev: segs.slice(Math.max(0, i - N), i), next: segs[i + 1] || null, N };
   }
   function planNow(st, rv) {
@@ -4790,12 +4806,12 @@ window.__shd = () =>
       toast('ما عندك صلاحية');
     }
   });
-  function planPortal(st) {
-    const pl = plOf(st.id);
+  function planPortal(st, rv) {
+    const pl = plOf(st.id, rv);
     if (!pl) return null;
-    const segs = planSegs(st, 15),
+    const segs = planSegs(st, 15, rv),
       t = iso(today0()),
-      N = tNof(st);
+      N = rv ? 0 : tNof(st);
     let i0 = segs.findIndex(x => x.iso >= t);
     if (i0 < 0) return { rows: [] };
     return {
@@ -4817,7 +4833,7 @@ window.__shd = () =>
       paused: paused(pl, t)
     };
   }
-  function planPortalHTML(z) {
+  function planPortalHTML(z, title) {
     if (!z || !(z.rows || []).length) return '';
     const t = iso(today0()),
       R = z.rows.filter(x => x.iso >= t);
@@ -4829,7 +4845,7 @@ window.__shd = () =>
         ? `<div class="wird"><b>${lab}</b><span class="mut">${esc(x.dw)} ${esc(x.d)}</span>${x.w.map(w => `<div><b>${esc(w)}</b></div>`).join('')}</div>`
         : '';
     let h =
-      '<h2>خطة الحفظ</h2>' +
+      '<h2>' + (title || 'خطة الحفظ') + '</h2>' +
       (z.paused ? '<p class="mut">الخطة موقوفة مؤقتاً.</p>' : '') +
       box(td, 'ورد اليوم') +
       (td && td.th.length
