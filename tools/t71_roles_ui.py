@@ -8,7 +8,7 @@ async def main():
   async with async_playwright() as p:
     b=await p.chromium.launch(executable_path='/usr/bin/google-chrome');errs=[]
     c=await b.new_context(viewport={'width':390,'height':860})
-    await c.route('https://www.gstatic.com/firebasejs/**',lambda r:r.fulfill(path='/home/claude/mockfb.js',content_type='application/javascript'))
+    await c.route('https://www.gstatic.com/firebasejs/**',lambda r:r.fulfill(path=__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'mockfb.js'),content_type='application/javascript'))
     await c.route('https://fonts.googleapis.com/**',lambda r:r.abort())
     P=await c.new_page();await P.goto(U);await P.evaluate("()=>{localStorage.clear();localStorage.setItem('MOCKAUTH',JSON.stringify({'a@x.com':{pw:'123456',verified:true},'v@x.com':{pw:'123456',verified:true},'t@x.com':{pw:'123456',verified:true},'n@x.com':{pw:'123456',verified:true}}))}");await P.close()
     A=await login(c,'a@x.com',errs);await A.click('[data-au="claim"]');await A.wait_for_timeout(2000)
