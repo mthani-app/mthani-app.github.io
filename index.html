@@ -752,7 +752,7 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
   function movePl(st) {
     if (!SHD || !canPlan()) return;
     [st.id, st.id + '_rv'].forEach(k => {
-      const pl = plOf(k.replace(/_rv$/, ''), /_rv$/.test(k));
+      const pl = (S.plans || {})[k];
       if (!pl) return;
       const nb = sbk(st.id);
       if (!(PLB[nb] && PLB[nb][k])) savePlan(k, clone(pl));
@@ -4342,7 +4342,13 @@ window.__shd = () =>
     });
     return ab && !att;
   }
-  const plOf = (sid, rv) => (S.plans || {})[rv ? sid + '_rv' : sid] || null;
+  const plOf = (sid, rv) => {
+    const P = S.plans || {},
+      m = P[sid] || null;
+    if (!rv) return m;
+    if (m && m.rv && m.rv.s) return Object.assign({}, m.rv, { sid, pause: m.pause || [], abs: !!m.abs, start: m.rv.start || m.start });
+    return P[sid + '_rv'] || null;
+  };
   const paused = (pl, d) => (pl.pause || []).some(x => d >= x.from && (!x.to || d < x.to));
   const amtAt = (pl, d) => {
     let n = +pl.n || 5;
@@ -4460,25 +4466,21 @@ window.__shd = () =>
   const canPlan = () => isFB() && (ROLE === 'admin' || ROLE === 'sup');
   // خطة الحفظ قسم واحد، والمراجعة جزء داخله (بدون تثبيت)
   function planBox(st) {
-    const rv = planSec(st, true);
-    return '<h2>خطة الحفظ</h2>' + planSec(st, false) + (rv ? '<div class="plrv"><h3 class="sh">المراجعة</h3>' + rv + '</div>' : '');
+    return '<h2>خطة الحفظ</h2>' + planSec(st, false);
   }
   function planSec(st, rv) {
     const pl = plOf(st.id, rv),
       R = rv ? ' data-rv="1"' : '';
     let h = '';
     if (!pl) {
-      if (rv)
-        return canPlan()
-          ? '<p class="mut">ما فيه مراجعة في الخطة.</p><div class="acts"><button class="btn g s" data-x="plnew" data-rv="1">إضافة مراجعة</button></div>'
-          : '';
+      if (rv) return '';
       return canPlan()
         ? '<p class="mut">ما فيه خطة لهذا الطالب.</p><div class="acts"><button class="btn" data-x="plnew">إنشاء خطة</button></div>'
         : '<p class="mut">ما فيه خطة لهذا الطالب. ينشئها المشرف أو المدير.</p>';
     }
     const P = planNow(st, rv),
       ps = paused(pl, iso(today0()));
-    h += `<p class="mut" style="margin:0 0 6px">من ${esc(planStartTxt(pl))} · ${pl.dir === 'up' ? 'من الناس صعوداً' : 'من الفاتحة نزولاً'} · ${pl.mode === 'seq' && (pl.seq || []).length ? 'مقدار لكل يوم: ' + pl.seq.map(ar).join('، ') + ' سطر (ويتكرر)' : pl.mode === 'tbl' ? 'جدول مخصص' : amtTxt(amtAt(pl, iso(today0())), pl.unit) + ' يومياً'} · يبدأ ${esc(bdi(fmt(parse(pl.start))))}${pl.abs ? ' · الغياب يؤخّر الخطة' : ''}${ps ? ' · <b style="color:var(--rd)">موقوفة مؤقتاً</b>' : ''}</p>`;
+    h += `<p class="mut" style="margin:0 0 6px">${rv ? 'المراجعة ' : ''}من ${esc(planStartTxt(pl))} · ${pl.dir === 'up' ? 'من الناس صعوداً' : 'من الفاتحة نزولاً'} · ${pl.mode === 'seq' && (pl.seq || []).length ? 'مقدار لكل يوم: ' + pl.seq.map(ar).join('، ') + ' سطر (ويتكرر)' : pl.mode === 'tbl' ? 'جدول مخصص' : amtTxt(amtAt(pl, iso(today0())), pl.unit) + ' يومياً'} · يبدأ ${esc(bdi(fmt(parse(pl.start))))}${pl.abs && !rv ? ' · الغياب يؤخّر الخطة' : ''}${ps && !rv ? ' · <b style="color:var(--rd)">موقوفة مؤقتاً</b>' : ''}</p>`;
     h += P.today
       ? segHTML(P.today, rv ? 'مراجعة اليوم' : 'ورد اليوم') + thHTML(P.th, P.N)
       : '<p class="mut">' + (rv ? 'اليوم ما فيه مراجعة.' : 'اليوم ما فيه ورد للخطة.') + '</p>';
@@ -4496,8 +4498,11 @@ window.__shd = () =>
           )
           .join('') +
         '</tbody></table></div></details>';
+    if (rv) return h;
+    const rvh = planSec(st, true);
+    if (rvh) h += '<div class="plrv"><h3 class="sh">المراجعة</h3>' + rvh + '</div>';
     if (canPlan())
-      h += `<div class="acts" style="margin-top:8px"><button class="btn g s" data-x="pledit"${R}>${rv ? 'تعديل المراجعة' : 'تعديل الخطة'}</button><button class="btn g s" data-x="plamt"${R}>تغيير المقدار من تاريخ</button><button class="btn g s" data-x="plpause"${R}>${ps ? 'استئناف' : 'إيقاف مؤقت'}</button><button class="btn dg s" data-x="pldel"${R}>${rv ? 'حذف المراجعة' : 'حذف الخطة'}</button></div>`;
+      h += `<div class="acts" style="margin-top:8px"><button class="btn g s" data-x="pledit">تعديل الخطة</button><button class="btn g s" data-x="plamt">تغيير مقدار الحفظ من تاريخ</button><button class="btn g s" data-x="plpause">${ps ? 'استئناف' : 'إيقاف مؤقت'}</button><button class="btn dg s" data-x="pldel">حذف الخطة</button></div>`;
     return h;
   }
   function savePlan(sid, pl) {
@@ -4581,45 +4586,71 @@ window.__shd = () =>
     for (let i = 0; i <= Math.max(10, v || 0); i++) o += `<option value="${i}"${i === v ? ' selected' : ''}>${ar(i)}</option>`;
     return o;
   };
-  function openPlan(st, rv) {
-    const pl0 = plOf(st.id, rv) || {},
+  // نافذة الخطة: تبويب «الحفظ» وتبويب «المراجعة» (اختيارية وبدون تثبيت)، وحفظ واحد للاثنين
+  function openPlan(st) {
+    const pl0 = plOf(st.id) || {},
       pl = clone(pl0),
       o = document.createElement('div');
     o.className = 'ov';
-    let touched = !!pl0.start;
-    if (!pl.s) {
-      if (pl0.start) {
-        const g = planStartG(pl0);
+    const old = (S.plans || {})[st.id + '_rv'];
+    let rvOn = !!((pl0.rv && pl0.rv.s) || (old && old.s));
+    const R = pl0.rv && pl0.rv.s ? clone(pl0.rv) : old && old.s ? clone(old) : { dir: 'down' };
+    ['sid', 'pause', 'abs', 'by', 't', 'tN', 'rv'].forEach(k => delete R[k]);
+    delete pl.rv;
+    let tab = 'm';
+    const touched = { m: !!pl0.start, r: rvOn };
+    const prep = x => {
+      if (x.s) return;
+      if (x.start) {
+        const g = planStartG(x);
         if (g >= 0) {
-          const x = sa(g);
-          pl.s = x[0];
-          pl.a = x[1];
+          const y = sa(g);
+          x.s = y[0];
+          x.a = y[1];
+          return;
         }
-      } else {
-        pl.s = pl.dir === 'down' ? 1 : 114;
-        pl.a = 1;
       }
-    }
-    let seq = (pl.seq || []).slice();
-    if (pl.mode === 'tbl') {
-      seq = (pl.tbl || []).map(r => Math.abs(lineAt(r.p2, r.l2) - lineAt(r.p1, r.l1)) + 1);
-      pl.mode = 'seq';
-    }
-    const sOpts = () =>
-      QN.map((x, i) => `<option value="${i + 1}"${+pl.s === i + 1 ? ' selected' : ''}>${ar(i + 1)}. ${x}</option>`).join('');
+      x.s = x.dir === 'down' ? 1 : 114;
+      x.a = 1;
+    };
+    prep(pl);
+    prep(R);
+    const seqOf = x => {
+      if (x.mode === 'tbl') {
+        x.mode = 'seq';
+        return (x.tbl || []).map(r => Math.abs(lineAt(r.p2, r.l2) - lineAt(r.p1, r.l1)) + 1);
+      }
+      return (x.seq || []).slice();
+    };
+    const seqs = { m: seqOf(pl), r: seqOf(R) };
+    const cur = () => (tab === 'm' ? pl : R);
+    const sOpts = x => QN.map((n, i) => `<option value="${i + 1}"${+x.s === i + 1 ? ' selected' : ''}>${ar(i + 1)}. ${n}</option>`).join('');
     const rowH = (n, i) =>
-      `<div class="tbr" data-i="${i}"><span>اليوم ${ar(i + 1)}</span><select data-k="n">${amtOpts(n || pl.n || 5, pl.unit)}</select><span></span><button class="xb" data-rm="${i}">✕</button></div>`;
-    const draw = () => {
-      const mode = pl.mode || 'fixed';
-      o.innerHTML = `<div class="dlg hzd"><div class="phead"><div><h2 style="margin:0">${rv ? 'المراجعة في خطة' : 'خطة حفظ'}: ${esc(st.name)}</h2><div class="mut">الخطة تمشي لحالها على أيام الحضور، وتتخطى الإجازات والأيام الملغاة. وكل ورد ينتهي عند نهاية آية.</div></div><button class="btn g" data-x="close">إغلاق</button></div>
-  <div class="hzr"><b>الاتجاه</b><div class="tseg"><button class="${pl.dir !== 'down' ? 'on' : ''}" data-dir="up">من الناس صعوداً</button><button class="${pl.dir === 'down' ? 'on' : ''}" data-dir="down">من الفاتحة نزولاً</button></div></div>
-  <div class="hzr"><b>البداية</b><div class="pgrid" style="grid-template-columns:2fr 1fr"><label>السورة<select id="plS">${sOpts()}</select></label><label>الآية<select id="plAy">${ayOpts(+pl.s || 1, pl.a || 1)}</select></label></div><div class="mut" id="plI"></div></div>
-  <div class="hzr"><b>مقدار التسميع</b><div class="tseg"><button class="${pl.unit !== 'p' ? 'on' : ''}" data-unit="l">بالأسطر</button><button class="${pl.unit === 'p' ? 'on' : ''}" data-unit="p">بالأوجه</button></div><div class="tseg" style="margin-top:8px"><button class="${mode !== 'seq' ? 'on' : ''}" data-mode="fixed">نفس العدد كل يوم</button><button class="${mode === 'seq' ? 'on' : ''}" data-mode="seq">عدد مختلف لكل يوم</button></div>
-   ${mode !== 'seq' ? `<label class="af" style="margin-top:8px">المقدار في كل يوم<select id="plN">${amtOpts(pl.n || 5, pl.unit)}</select></label>` : `<div id="tbl">${seq.map(rowH).join('')}</div><div class="acts" style="margin-top:6px"><button class="btn g s" data-x="addrow">+ يوم</button></div><p class="mut">الأيام بالترتيب، ولما يخلص الجدول يرجع يتكرر من أوله.</p>`}
+      `<div class="tbr" data-i="${i}"><span>اليوم ${ar(i + 1)}</span><select data-k="n">${amtOpts(n || cur().n || 5, cur().unit)}</select><span></span><button class="xb" data-rm="${i}">✕</button></div>`;
+    const fields = x => {
+      const mode = x.mode || 'fixed',
+        sq = seqs[tab];
+      return `<div class="hzr"><b>الاتجاه</b><div class="tseg"><button class="${x.dir !== 'down' ? 'on' : ''}" data-dir="up">من الناس صعوداً</button><button class="${x.dir === 'down' ? 'on' : ''}" data-dir="down">من الفاتحة نزولاً</button></div></div>
+  <div class="hzr"><b>البداية</b><div class="pgrid" style="grid-template-columns:2fr 1fr"><label>السورة<select id="plS">${sOpts(x)}</select></label><label>الآية<select id="plAy">${ayOpts(+x.s || 1, x.a || 1)}</select></label></div><div class="mut" id="plI"></div></div>
+  <div class="hzr"><b>${tab === 'm' ? 'مقدار الحفظ' : 'مقدار المراجعة'}</b><div class="tseg"><button class="${x.unit !== 'p' ? 'on' : ''}" data-unit="l">بالأسطر</button><button class="${x.unit === 'p' ? 'on' : ''}" data-unit="p">بالأوجه</button></div><div class="tseg" style="margin-top:8px"><button class="${mode !== 'seq' ? 'on' : ''}" data-mode="fixed">نفس العدد كل يوم</button><button class="${mode === 'seq' ? 'on' : ''}" data-mode="seq">عدد مختلف لكل يوم</button></div>
+   ${mode !== 'seq' ? `<label class="af" style="margin-top:8px">المقدار في كل يوم<select id="plN">${amtOpts(x.n || (tab === 'm' ? 5 : 15), x.unit)}</select></label>` : `<div id="tbl">${sq.map(rowH).join('')}</div><div class="acts" style="margin-top:6px"><button class="btn g s" data-x="addrow">+ يوم</button></div><p class="mut">الأيام بالترتيب، ولما يخلص الجدول يرجع يتكرر من أوله.</p>`}
    <p class="mut">الوجه ١٥ سطراً (ربع الوجه ٤ أسطر تقريباً). المقدار يحدد كمية الورد بس، والورد يوقف عند نهاية الآية الأقرب لهذا العدد.</p></div>
-  <div class="hzr"><b>تاريخ البدء</b>${hpick('plD', pl.start ? parse(pl.start) : today0(), '')}</div>
-  <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="plA"${pl.abs ? ' checked' : ''}> غياب الطالب يؤخّر خطته (الافتراضي: ما تتأخر)</label>
-  ${rv ? '' : `<label class="af" style="margin-top:8px">عدد مقاطع التثبيت لهذا الطالب (الافتراضي للحلقة: ${ar(tNof(st, {}))})<select id="plT">${tnOpts(pl.tN)}</select></label>`}
+  <div class="hzr"><b>تاريخ البدء</b>${hpick('plD', x.start ? parse(x.start) : pl.start ? parse(pl.start) : today0(), '')}</div>`;
+    };
+    const draw = () => {
+      let body;
+      if (tab === 'm')
+        body =
+          fields(pl) +
+          `<label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="plA"${pl.abs ? ' checked' : ''}> غياب الطالب يؤخّر خطته (الافتراضي: ما تتأخر)</label>
+  <label class="af" style="margin-top:8px">عدد مقاطع التثبيت لهذا الطالب (الافتراضي للحلقة: ${ar(tNof(st, {}))})<select id="plT">${tnOpts(pl.tN)}</select></label>`;
+      else if (!rvOn)
+        body =
+          '<p class="mut" style="margin:12px 0">الخطة ما فيها مراجعة. المراجعة جزء من الخطة: لها اتجاهها ومقدارها، وتمشي على نفس أيام الحضور، وتوقف لما توقف الخطة، وما لها تثبيت.</p><div class="acts"><button class="btn" data-x="rvon">إضافة مراجعة للخطة</button></div>';
+      else body = fields(R) + '<div class="acts" style="margin-top:10px"><button class="btn dg s" data-x="rvoff">إزالة المراجعة من الخطة</button></div>';
+      o.innerHTML = `<div class="dlg hzd"><div class="phead"><div><h2 style="margin:0">خطة: ${esc(st.name)}</h2><div class="mut">الخطة تمشي لحالها على أيام الحضور، وتتخطى الإجازات والأيام الملغاة. وكل ورد ينتهي عند نهاية آية.</div></div><button class="btn g" data-x="close">إغلاق</button></div>
+  <div class="tseg" style="margin:8px 0"><button class="${tab === 'm' ? 'on' : ''}" data-tab="m">الحفظ</button><button class="${tab === 'r' ? 'on' : ''}" data-tab="r">المراجعة${rvOn ? '' : ' (ما فيه)'}</button></div>
+  ${body}
   <div class="aerr" id="plE"></div><div class="acts" style="margin-top:12px"><button class="btn" data-x="save">حفظ الخطة</button></div></div>`;
       info();
     };
@@ -4630,7 +4661,7 @@ window.__shd = () =>
     const syncSeq = () => {
       o.querySelectorAll('.tbr').forEach(r => {
         const v = parseInt(toL(r.querySelector('select').value), 10);
-        seq[+r.dataset.i] = isNaN(v) ? '' : v;
+        seqs[tab][+r.dataset.i] = isNaN(v) ? '' : v;
       });
     };
     const info = () => {
@@ -4647,106 +4678,146 @@ window.__shd = () =>
     };
     o.addEventListener('input', e => {
       if (e.target.id === 'plAy') {
-        touched = true;
+        touched[tab] = true;
         info();
       }
     });
     o.addEventListener('change', e => {
       if (e.target.id === 'plS') {
-        touched = true;
+        touched[tab] = true;
         $('#plAy').innerHTML = ayOpts(+e.target.value, 1);
         info();
       }
       if (e.target.id === 'plAy') {
-        touched = true;
+        touched[tab] = true;
         info();
       }
     });
+    // يقرأ الحقول الظاهرة في التبويب الحالي
+    const keepF = () => {
+      if (!$('#plS')) return;
+      const x = cur();
+      x.s = +(($('#plS') || {}).value || x.s);
+      x.a = numv('plAy') || x.a;
+      if ($('#plN')) x.n = numv('plN') || x.n;
+      try {
+        x.start = iso(readH('plD'));
+      } catch (e) {}
+      if ($('#tbl')) syncSeq();
+      if (tab === 'm') {
+        pl.abs = $('#plA').checked;
+        pl.tN = !$('#plT') || $('#plT').value.trim() === '' ? null : numv('plT');
+      }
+    };
+    // يتحقق من جزء (الحفظ أو المراجعة) ويجهزه للحفظ، ويرجع رسالة خطأ لو فيه
+    const fin = (x, sq) => {
+      if (!x.s || x.s < 1 || x.s > 114) return 'اختر السورة';
+      if (!x.a || x.a < 1 || x.a > QC[x.s - 1]) return 'رقم الآية من ١ إلى ' + ar(QC[x.s - 1]);
+      if ((x.mode || 'fixed') !== 'seq' && (!x.n || x.n < 1 || x.n > 60)) return 'عدد الأسطر من ١ إلى ٦٠';
+      if (x.mode === 'seq') {
+        const ok = sq.filter(n => +n > 0);
+        if (!ok.length) return 'أضف يوماً واحداً على الأقل';
+        if (ok.some(n => n > 60)) return 'عدد الأسطر من ١ إلى ٦٠';
+        x.seq = ok;
+      } else {
+        delete x.seq;
+        x.mode = 'fixed';
+      }
+      delete x.tbl;
+      const g = gix(x.s, x.a);
+      x.p = TL.P[AL[g]];
+      x.l = TL.LN[AL[g]];
+      if (!x.start) return 'حدد تاريخ البدء';
+      x.dir = x.dir || 'up';
+      return '';
+    };
     o.addEventListener('click', async e => {
       const t = e.target;
       if (t === o || t.dataset.x === 'close') {
         o.remove();
         return;
       }
-      const keepF = () => {
-        pl.s = +(($('#plS') || {}).value || pl.s);
-        pl.a = numv('plAy') || pl.a;
-        if ($('#plN')) pl.n = numv('plN') || pl.n;
-        pl.abs = $('#plA').checked;
-        pl.tN = !$('#plT') || $('#plT').value.trim() === '' ? null : numv('plT');
-        try {
-          pl.start = iso(readH('plD'));
-        } catch (x) {}
-        if ($('#tbl')) syncSeq();
-      };
+      const x = cur();
+      if (t.dataset.tab) {
+        keepF();
+        tab = t.dataset.tab;
+        draw();
+        return;
+      }
+      if (t.dataset.x === 'rvon') {
+        rvOn = true;
+        if (!R.start) R.start = pl.start;
+        draw();
+        return;
+      }
+      if (t.dataset.x === 'rvoff') {
+        rvOn = false;
+        draw();
+        return;
+      }
       if (t.dataset.unit) {
         keepF();
-        pl.unit = t.dataset.unit;
-        if (pl.unit === 'p') {
-          const near = n => FACES.reduce((a, x) => (Math.abs(x[0] - n) < Math.abs(a[0] - n) ? x : a))[0];
-          pl.n = near(pl.n || 5);
-          seq = seq.map(n => (n ? near(+n) : n));
+        x.unit = t.dataset.unit;
+        if (x.unit === 'p') {
+          const near = n => FACES.reduce((a, y) => (Math.abs(y[0] - n) < Math.abs(a[0] - n) ? y : a))[0];
+          x.n = near(x.n || 5);
+          seqs[tab] = seqs[tab].map(n => (n ? near(+n) : n));
         }
         draw();
         return;
       }
       if (t.dataset.dir) {
         keepF();
-        pl.dir = t.dataset.dir;
-        if (!touched) {
-          pl.s = pl.dir === 'down' ? 1 : 114;
-          pl.a = 1;
+        x.dir = t.dataset.dir;
+        if (!touched[tab]) {
+          x.s = x.dir === 'down' ? 1 : 114;
+          x.a = 1;
         }
         draw();
         return;
       }
       if (t.dataset.mode) {
         keepF();
-        pl.mode = t.dataset.mode;
-        if (pl.mode === 'seq' && !seq.length) seq.push(pl.n || 5, pl.n || 5);
+        x.mode = t.dataset.mode;
+        if (x.mode === 'seq' && !seqs[tab].length) seqs[tab].push(x.n || 5, x.n || 5);
         draw();
         return;
       }
       if (t.dataset.x === 'addrow') {
         keepF();
-        seq.push(seq[seq.length - 1] || pl.n || 5);
+        seqs[tab].push(seqs[tab][seqs[tab].length - 1] || x.n || 5);
         draw();
         return;
       }
       if (t.dataset.rm != null) {
         keepF();
-        seq.splice(+t.dataset.rm, 1);
+        seqs[tab].splice(+t.dataset.rm, 1);
         draw();
         return;
       }
       if (t.dataset.x === 'save') {
         keepF();
-        const err = m => {
-          $('#plE').textContent = m;
+        const bad = (tb, m) => {
+          if (tab !== tb) {
+            tab = tb;
+            draw();
+          }
+          $('#plE').textContent = (tb === 'r' ? 'المراجعة: ' : '') + m;
         };
-        if (!pl.s || pl.s < 1 || pl.s > 114) return err('اختر السورة');
-        if (!pl.a || pl.a < 1 || pl.a > QC[pl.s - 1]) return err('رقم الآية من ١ إلى ' + ar(QC[pl.s - 1]));
-        if ((pl.mode || 'fixed') !== 'seq' && (!pl.n || pl.n < 1 || pl.n > 60)) return err('عدد الأسطر من ١ إلى ٦٠');
-        if (pl.mode === 'seq') {
-          const ok = seq.filter(n => +n > 0);
-          if (!ok.length) return err('أضف يوماً واحداً على الأقل');
-          if (ok.some(n => n > 60)) return err('عدد الأسطر من ١ إلى ٦٠');
-          pl.seq = ok;
-        } else {
-          delete pl.seq;
-          pl.mode = 'fixed';
-        }
-        delete pl.tbl;
-        const g = gix(pl.s, pl.a);
-        pl.p = TL.P[AL[g]];
-        pl.l = TL.LN[AL[g]];
-        if (!pl.start) return err('حدد تاريخ البدء');
-        pl.dir = pl.dir || 'up';
+        let m = fin(pl, seqs.m);
+        if (m) return bad('m', m);
+        if (rvOn) {
+          if (!R.start) R.start = pl.start;
+          m = fin(R, seqs.r);
+          if (m) return bad('r', m);
+          pl.rv = clone(R);
+        } else delete pl.rv;
         pl.sid = st.id;
         if (pl.tN == null) delete pl.tN;
         t.disabled = true;
-        if (await savePlan(st.id + (rv ? '_rv' : ''), pl)) {
-          log((pl0.start ? 'تعديل' : 'إنشاء') + ' ' + (rv ? 'مراجعة في خطة' : 'خطة حفظ') + ' للطالب ' + st.name);
+        if (await savePlan(st.id, pl)) {
+          if (old) await savePlan(st.id + '_rv', null);
+          log((pl0.start ? 'تعديل' : 'إنشاء') + ' خطة للطالب ' + st.name + (rvOn ? ' (مع مراجعة)' : ''));
           toast('تم حفظ الخطة');
           o.remove();
           drawProfile(true);
@@ -5107,15 +5178,15 @@ window.__shd = () =>
       return;
     }
     if ((t.dataset.x === 'plnew' || t.dataset.x === 'pledit') && canPlan()) {
-      openPlan(st, !!t.dataset.rv);
+      openPlan(st);
       return;
     }
     if (t.dataset.x === 'plamt' && canPlan()) {
-      openPlanAmt(st, !!t.dataset.rv);
+      openPlanAmt(st);
       return;
     }
     if (t.dataset.x === 'plpause' && canPlan()) {
-      const rv = !!t.dataset.rv,
+      const rv = false,
         pl = clone(plOf(st.id, rv)),
         d = iso(today0());
       pl.pause = pl.pause || [];
@@ -5132,10 +5203,10 @@ window.__shd = () =>
       return;
     }
     if (t.dataset.x === 'pldel' && canPlan()) {
-      const rv = !!t.dataset.rv;
-      if (!(await ask('حذف ' + (rv ? 'خطة المراجعة' : 'خطة') + ' ' + st.name + '؟ الحفظ المسجّل ما يتأثر.', 'حذف'))) return;
-      if (await savePlan(st.id + (rv ? '_rv' : ''), null)) {
-        log('حذف ' + (rv ? 'خطة مراجعة' : 'خطة') + ' ' + st.name);
+      if (!(await ask('حذف خطة ' + st.name + ' (الحفظ والمراجعة)؟ الحفظ المسجّل ما يتأثر.', 'حذف'))) return;
+      if (await savePlan(st.id, null)) {
+        if ((S.plans || {})[st.id + '_rv']) await savePlan(st.id + '_rv', null);
+        log('حذف خطة ' + st.name);
         drawProfile(true);
         render();
       }
