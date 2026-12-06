@@ -318,11 +318,12 @@ function lsLoad(){try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v&
  if(v.weeks&&!v.all){S.all={};Object.keys(v.weeks).forEach(n=>S.all['w'+n]=v.weeks[n]);delete S.weeks}}}catch(e){}}
 const Q={};
 function persist(path,get){if(readOnly)return;if(local||!db){stampPath(path);lsSave();syncSoon();return}
+ const F=SHD&&shardFan(path);if(F){F.forEach(([p,g])=>persist(p,g));return}
  const q=Q[path]||(Q[path]={busy:false,again:false,dirty:false,t:0});q.get=get;q.dirty=true;clearTimeout(q.t);q.t=setTimeout(()=>flush(path),450)}
 function flushAll(){Object.keys(Q).forEach(p=>{const q=Q[p];if(q&&q.dirty){clearTimeout(q.t);flush(p)}})}
 window.addEventListener('pagehide',()=>{try{flushAll()}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{flushAll()}catch(e){}});
 async function flush(path){const q=Q[path];if(q.busy){q.again=true;return}q.busy=true;q.again=false;q.dirty=false;
- try{await db.doc(path).set(clone(q.get()))}catch(e){const c=e&&e.code;
+ try{const d=clone(q.get());if(!shSkip(path,d)){await db.doc(path).set(d);if(/^bt\//.test(path)){SEEN[path]=1;LASTJ[path]=stj(d)}}}catch(e){const c=e&&e.code;
   if(c==='invalid_argument'||c==='permission-denied'){readOnly=true;toast('لا تملك صلاحية التعديل على هذه الصفحة');render()}
   else if(c==='quota_exceeded')toast('امتلأت مساحة الحفظ');
   else if(c==='unavailable'){q.dirty=true;q.again=true}
@@ -340,12 +341,45 @@ const saveBn=()=>persist('app/bonus',()=>({list:S.bonus}));
 const saveCs=()=>persist('app/cases',()=>({m:S.cases||{}}));
 const saveTr=()=>persist('app/trash',()=>({list:(S.trash||[]).filter(x=>Date.now()-x.t<30*864e5)}));
 
+/* ---------- فصل الحلقات: كل حلقة لها مستنداتها في bt/{حلقة}/، والمعلم ما يقرأ إلا حلقته (القواعد تفرض هذا) ---------- */
+let SHD=false,SHSIG='';const SKF=['rec','tas','notes','hz'],SB={},SEEN={},LASTJ={},PLB={};let PLCFG=null;
+const stj=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
+const bkt=b=>(S.cfg.batches||[]).some(x=>x.id===b)?b:'_x';
+const sbk=sid=>{const s=stu(sid);return s?bkt(s.b):(SB[sid]||'_x')};
+const tbk=x=>x&&x.type==='st'?bkt((x.data||{}).b):'_x';
+function myB(){if(!isFB()||ROLE==='admin'||ROLE==='sup')return null;const v=((ACC||{}).hal||{})[ME];return v&&v.length?v:null}
+function myBk(){const all=(S.cfg.batches||[]).map(b=>b.id).concat('_x'),m=myB();return m?all.filter(b=>m.includes(b)):all}
+const wBatches=()=>{const m=SHD&&myB();return S.cfg.batches.filter(b=>!m||m.includes(b.id))};
+function accSig(A){A=A||{};const r=(A.admins||[]).includes(ME)?'a':(A.sups||[]).includes(ME)?'s':(A.editors||[]).includes(ME)?'e':(A.viewers||[]).includes(ME)?'v':'-';return r+JSON.stringify(((A.hal||{})[ME])||[])}
+function wkShared(w){const o={};Object.keys(w||{}).forEach(k=>{if(!SKF.includes(k))o[k]=w[k]});return o}
+function wkPart(w,b,f){f=f||sbk;const o={};SKF.forEach(F=>{const M=(w||{})[F];if(!M)return;Object.keys(M).forEach(k=>{const r=M[k]||{};Object.keys(r).forEach(sid=>{if(f(sid)===b){o[F]=o[F]||{};o[F][k]=o[F][k]||{};o[F][k][sid]=r[sid]}})})});return o}
+function wkPut(id,b,nv){const w=S.all[id]||{};let o;
+ if(b===''){o=Object.assign({},nv||{});SKF.forEach(F=>{if(w[F])o[F]=w[F]})}
+ else{o=Object.assign({},w);SKF.forEach(F=>{const M={},W=w[F]||{};Object.keys(W).forEach(k=>{const r={};Object.keys(W[k]||{}).forEach(sid=>{if(sbk(sid)!==b)r[sid]=W[k][sid]});M[k]=r});const N=(nv||{})[F]||{};Object.keys(N).forEach(k=>{M[k]=Object.assign(M[k]||{},N[k])});o[F]=M})}
+ S.all[id]=o}
+const pickCs=b=>{const m={};Object.keys(S.cases||{}).forEach(k=>{if(sbk((S.cases[k]||{}).sid)===b)m[k]=S.cases[k]});return m};
+function mergeB(arr,m,kf,b,pf){const ids=new Set(m.map(x=>x&&x.id));const keep=arr.filter(x=>kf(x)!==b&&(!ids.has(x&&x.id)||pending(pf(x))));const kid=new Set(keep.map(x=>x&&x.id));return keep.concat(m.filter(x=>!kid.has(x&&x.id)))}
+function shardFan(path){const B=myBk(),T=(p,f)=>B.map(b=>['bt/'+b+'/'+p,()=>f(b)]);
+ if(path==='app/students')return T('app/students',b=>({list:S.students.filter(s=>bkt(s.b)===b)}));
+ if(path==='app/bonus')return T('app/bonus',b=>({list:(S.bonus||[]).filter(x=>sbk(x.sid)===b)}));
+ if(path==='app/cases')return T('app/cases',b=>({m:pickCs(b)}));
+ if(path==='app/trash')return T('app/trash',b=>({list:(S.trash||[]).filter(x=>Date.now()-x.t<30*864e5&&tbk(x)===b)}));
+ if(path.startsWith('weeks/')){const id=path.slice(6);return [['wks/'+id,()=>wkShared(S.all[id]||{})]].concat(T('weeks/'+id,b=>wkPart(S.all[id]||{},b)))}
+ return null}
+function shSkip(path,d){if(!/^(bt|wks)\//.test(path))return false;const emp=!d||!Object.keys(d).length||(Array.isArray(d.list)&&!d.list.length&&Object.keys(d).length===1)||(d.m&&!Object.keys(d.m).length&&Object.keys(d).length===1);
+ if(emp&&!SEEN[path])return true;return /^bt\/[^/]+\/app\//.test(path)&&LASTJ[path]===stj(d)}
+const plRef=sid=>'bt/'+sbk(String(sid).replace(/_rv$/,''))+'/plans/'+sid;
+function plMerge(){const o={};Object.keys(PLB).forEach(b=>Object.assign(o,PLB[b]));if(PLCFG)o._cfg=PLCFG;S.plans=o;PCACHE.ver=(PCACHE.ver||0)+1;if(ready)render()}
+function movePl(st){if(!SHD||!canPlan())return;[st.id,st.id+'_rv'].forEach(k=>{const pl=plOf(k.replace(/_rv$/,''),/_rv$/.test(k));if(!pl)return;const nb=sbk(st.id);if(!(PLB[nb]&&PLB[nb][k]))savePlan(k,clone(pl))})}
+window.__shd=()=>window.firebase&&window.firebase.__mock?{SHD,S,week,saveWk,saveBn,saveSt,saveCs,saveTr,stu,movePl,persist,log}:null;
+const UIDF=()=>{const u=FBA&&FBA.currentUser;return (u&&(u.uid||u.email))||'x'};
+
 /* audit log */
 const LG={},LOCALLOG={};let NAMES={},nameWait=new Set();
 function mergeItems(a,b){const m=new Map();(a||[]).concat(b||[]).forEach(i=>m.set(i.id,i));return [...m.values()].sort((x,y)=>x.t-y.t)}
 function log(x){if(readOnly)return;const it={id:uid(),t:Date.now(),u:ME,x};
  if(local||!db){S.log=(S.log||[]).concat(it).slice(-2000);stampPath('log/x');lsSave();syncSoon();return}
- const d=iso(new Date());(LOCALLOG[d]=LOCALLOG[d]||[]).push(it);persist('log/'+d,()=>({d,items:mergeItems(LG[d],LOCALLOG[d]).slice(-800)}))}
+ const d=iso(new Date()),k=SHD?d+'_'+UIDF():d;(LOCALLOG[k]=LOCALLOG[k]||[]).push(it);persist('log/'+k,()=>Object.assign({d,items:mergeItems(LG[k],LOCALLOG[k]).slice(-800)},SHD?{uid:UIDF()}:{}))}
 function allLogs(){if(local)return (S.log||[]).slice().reverse();let a=[];Object.keys(LG).concat(Object.keys(LOCALLOG)).forEach(d=>{});
  const days=new Set(Object.keys(LG).concat(Object.keys(LOCALLOG)));days.forEach(d=>a=a.concat(mergeItems(LG[d],LOCALLOG[d])));return a.sort((x,y)=>y.t-x.t)}
 async function resolveNames(ids){if(!U)return;const miss=[...new Set(ids)].filter(i=>i&&!(i in NAMES)&&!nameWait.has(i));if(!miss.length)return;
@@ -456,7 +490,7 @@ function vTake(){
  <div class="acts">${readOnly?'':'<button class="btn edit" data-act="fillall">الكل حاضر</button><button class="btn edit" data-quick="1">تحضير سريع</button>'}<button class="btn g" data-act="expsess">صورة / بي دي إف</button>${Object.values(r).includes('a')?'<button class="btn g" data-act="absmsgs">رسائل الغياب</button>':''}<button class="btn g s" data-act="expweek">تقرير الأسبوع</button><button class="btn g s" data-pmsgs="1">رسائل أولياء الأمور</button><button class="btn g s" data-act="blank">كشف للطباعة</button>${readOnly?'':'<button class="btn g s edit" data-act="cancelsess">إلغاء اليوم</button><button class="btn g s edit" data-act="holiday">إلغاء الأسبوع</button><button class="btn dg s edit" data-act="clearsess">مسح التحضير</button>'}</div></div>
  <div class="sum">${ST.map(x=>`<span class="pill" style="--c:${x.hex}"><span class="dot"></span>${x.l}: ${cnt[x.k]}</span>`).join('')}${s.tasmee?TAS.map(x=>`<span class="pill" style="--c:${x.hex}"><span class="dot"></span>${x.l}: ${x.k==='y'?ty:tn}</span>`).join(''):''}<span class="pill">مجموع النقاط: ${tot}</span></div>
  <div class="srch"><input type="text" id="q" placeholder="ابحث عن طالب…" value="${esc(ui.q)}" autocomplete="off" aria-label="بحث"></div>`;
- const mh=myHal();if(mh&&!ui.allH)h+=`<div class="note tip"><span>تشوف حلقتك بس.</span><button class="btn g s" data-allh="1">عرض كل الحلقات</button></div>`;else if(mh)h+=`<div class="note tip"><span>تشوف كل الحلقات.</span><button class="btn g s" data-allh="0">حلقتي بس</button></div>`;
+ const mh=SHD?null:myHal();if(mh&&!ui.allH)h+=`<div class="note tip"><span>تشوف حلقتك بس.</span><button class="btn g s" data-allh="1">عرض كل الحلقات</button></div>`;else if(mh)h+=`<div class="note tip"><span>تشوف كل الحلقات.</span><button class="btn g s" data-allh="0">حلقتي بس</button></div>`;
  grouped(act).filter(g=>!mh||ui.allH||mh.includes(g.b.id)).forEach(g=>{if(!g.items.length)return;
   h+=`<div class="grp" data-g="1"><h3>${esc(g.b.name)} <span class="mut">(${g.items.length})</span><span class="sp"></span>${readOnly?'':`<button class="btn g s edit" data-fill="${esc(g.b.id)}">الباقي حاضر</button>`}</h3>`;
   g.items.forEach(st=>{const k=r[st.id];const tv=tz[st.id];const p=ptsOf(k,s.pid)+(s.tasmee&&ATT.has(k)?tasPts(tv):0)+(ATT.has(k)?hzPts(hzOf(n,s.key)[st.id]||{}):0);const nt=noteOf(n,s.key,st.id);
@@ -578,12 +612,12 @@ function vStats(){const {rows,sessCount,weekPct}=calc();
 
 function vStudents(){const act=AS(),arch=S.students.filter(s=>s.arch&&hOK(s.b));
  let h=`<h1>الطلاب (${act.length})</h1>${isFB()?'<div class="acts" style="margin-top:8px"><button class="btn g s" data-stucards="1">حسابات الطلاب</button></div>':''}${tNBox()}<div class="acts" style="margin-top:8px;align-items:center"><span class="mut">الترتيب:</span><div class="tseg">${[['batch','حسب الإضافة'],['name','أبجدي'],['custom','ترتيب الحلقة']].map(([k,l])=>`<button class="${(S.cfg.sort||'batch')===k?'on':''}" data-sort="${k}"${readOnly?' disabled':''}>${l}</button>`).join('')}</div></div>${(S.cfg.sort==='custom'&&!readOnly)?'<p class="mut" style="margin:6px 0 0">رتّبهم بالأسهم ▲▼ بنفس ترتيب جلوسهم، ويطلعون كذا في التحضير.</p>':''}`;
- if(!readOnly){h+=`<form class="form edit" id="addSt" style="margin-top:14px"><input type="text" id="stName" placeholder="اسم الطالب" autocomplete="off"><select id="stB">${S.cfg.batches.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn">إضافة</button></form>
- <details class="edit"><summary>إضافة عدة أسماء حلقة واحدة</summary><textarea id="bulk" placeholder="اسم في كل سطر"></textarea><div class="acts" style="margin-top:8px"><select id="bulkB" style="max-width:220px">${S.cfg.batches.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn" data-act="bulk">إضافة الكل</button></div></details>`}
+ if(!readOnly){h+=`<form class="form edit" id="addSt" style="margin-top:14px"><input type="text" id="stName" placeholder="اسم الطالب" autocomplete="off"><select id="stB">${wBatches().map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn">إضافة</button></form>
+ <details class="edit"><summary>إضافة عدة أسماء حلقة واحدة</summary><textarea id="bulk" placeholder="اسم في كل سطر"></textarea><div class="acts" style="margin-top:8px"><select id="bulkB" style="max-width:220px">${wBatches().map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select><button class="btn" data-act="bulk">إضافة الكل</button></div></details>`}
  grouped(act).forEach(g=>{
   h+=`<div class="grp"><h3>${esc(g.b.name)} <span class="mut">(${g.items.length})</span></h3>`;
   if(!g.items.length)h+='<div class="mut" style="padding:8px 0">لا يوجد طلاب في هذه الحلقة.</div>';
-  g.items.forEach(s=>{h+=`<div class="srow s5">${S.cfg.sort==='custom'&&!readOnly?`<span class="ord"><button class="xb" data-ord="${esc(s.id)}|-1" aria-label="فوق">▲</button><button class="xb" data-ord="${esc(s.id)}|1" aria-label="تحت">▼</button></span>`:''}<input type="text" value="${esc(s.name)}" data-ren="${esc(s.id)}" aria-label="اسم الطالب"${readOnly?' disabled':''}><select data-mv="${esc(s.id)}" aria-label="الحلقة"${readOnly?' disabled':''}>${S.cfg.batches.map(b=>`<option value="${esc(b.id)}"${b.id===s.b?' selected':''}>${esc(b.name)}</option>`).join('')}</select><button class="btn g s" data-prof="${esc(s.id)}">السجل</button>${readOnly?'':`<button class="btn g s" data-arch="${esc(s.id)}">أرشفة</button><button class="btn dg s" data-del="${esc(s.id)}">حذف</button>`}</div>`});
+  g.items.forEach(s=>{h+=`<div class="srow s5">${S.cfg.sort==='custom'&&!readOnly?`<span class="ord"><button class="xb" data-ord="${esc(s.id)}|-1" aria-label="فوق">▲</button><button class="xb" data-ord="${esc(s.id)}|1" aria-label="تحت">▼</button></span>`:''}<input type="text" value="${esc(s.name)}" data-ren="${esc(s.id)}" aria-label="اسم الطالب"${readOnly?' disabled':''}><select data-mv="${esc(s.id)}" aria-label="الحلقة"${readOnly?' disabled':''}>${wBatches().map(b=>`<option value="${esc(b.id)}"${b.id===s.b?' selected':''}>${esc(b.name)}</option>`).join('')}</select><button class="btn g s" data-prof="${esc(s.id)}">السجل</button>${readOnly?'':`<button class="btn g s" data-arch="${esc(s.id)}">أرشفة</button><button class="btn dg s" data-del="${esc(s.id)}">حذف</button>`}</div>`});
   h+='</div>'});
  h+=`<details style="margin-top:18px"><summary>المؤرشفون (${arch.length})</summary><p class="mut">لا يظهرون في التحضير ولا التنبيهات، ويبقى سجلهم في الإحصائيات.</p>`;
  arch.forEach(s=>{h+=`<div class="al"><button class="lnk" data-prof="${esc(s.id)}"><b>${esc(s.name)}</b></button><span class="mut">${esc(batchName(s.b))}${s.grad?' · متخرّج':''}</span>${readOnly?'':`<button class="xb" data-unarch="${esc(s.id)}">استرجاع</button><button class="xb" data-del="${esc(s.id)}" style="color:var(--rd)">حذف نهائي</button>`}</div>`});
@@ -888,9 +922,9 @@ main.addEventListener('change',e=>{const t=e.target;if(readOnly)return;
  if(t.dataset.snote){const n=ui.week;if(isLocked(n)){toast('الأسبوع مقفل');render();return}const w=week(n);w.snote=w.snote||{};const v=t.value.trim();if(v)w.snote[t.dataset.snote]=v;else delete w.snote[t.dataset.snote];saveWk(n);log('ملاحظة يوم: '+(v||'مسح'));return}
  if(t.dataset.fren){const x=(S.cfg.fields||[]).find(y=>y.id===t.dataset.fren),v=t.value.trim();if(x&&v){x.name=v;saveCfg()}}});
 
-function applyRestore(v){if(v.plans&&typeof v.plans==='object'&&isFB()&&canPlan()){Object.keys(v.plans).forEach(k=>{db.doc('plans/'+k).set(v.plans[k]).catch(()=>{})});S.plans=v.plans}let all=v.all||{};if(v.weeks&&!v.all)Object.keys(v.weeks).forEach(k=>all['w'+k]=v.weeks[k]);
+function applyRestore(v){const PLV=v.plans&&typeof v.plans==='object'&&isFB()&&canPlan()?v.plans:null;let all=v.all||{};if(v.weeks&&!v.all)Object.keys(v.weeks).forEach(k=>all['w'+k]=v.weeks[k]);
   S.cfg=norm(v.cfg);S.students=v.students.map(s=>({id:String(s.id),name:String(s.name),b:String(s.b),num:s.num?String(s.num):undefined,pin:s.pin?String(s.pin):undefined,pre:Array.isArray(s.pre)?s.pre.filter(x=>x>=1&&x<=30):undefined,phone:s.phone?String(s.phone):'',note:s.note?String(s.note):'',arch:!!s.arch,grad:!!s.grad,f:s.f&&typeof s.f==='object'?s.f:undefined,o:typeof s.o==='number'?s.o:undefined,portal:s.portal?String(s.portal):undefined}));S.bonus=Array.isArray(v.bonus)?v.bonus:[];if(v.cases&&typeof v.cases==='object'){S.cases=v.cases;saveCs()}const gone=Object.keys(S.all).filter(id=>!all[id]);S.all=all;gone.forEach(delWeekDoc);
-  saveCfg();saveSt();saveBn();Object.keys(all).forEach(id=>persist('weeks/'+id,()=>S.all[id]));log('استعادة نسخة احتياطية');toast('تمت الاستعادة');render()}
+  saveCfg();saveSt();saveBn();Object.keys(all).forEach(id=>persist('weeks/'+id,()=>S.all[id]));if(PLV){Object.keys(PLV).forEach(k=>{db.doc(k==='_cfg'?'plans/_cfg':SHD?plRef(k):'plans/'+k).set(PLV[k]).catch(()=>{})});S.plans=PLV}log('استعادة نسخة احتياطية');toast('تمت الاستعادة');render()}
 
 /* ---------- batch 3 (Firebase): templates, invites, cloud backups, transfer, activity, platform admin ---------- */
 const TPL={daily:{n:'حلقة تحفيظ يومية',programs:[{id:'halaqa',name:'الحلقة',days:[0,1,2,3,4],tasmee:true}],batches:[{id:'b1',name:'المجموعة الأولى'}]},
@@ -906,7 +940,7 @@ function fbExtraBox(){if(ROLE!=='admin')return '';let h='';
  h+=`<div class="form" style="grid-template-columns:minmax(0,1fr) auto;margin-top:6px"><select id="invR"><option value="editors">رابط دعوة لمعلم (يحضّر ويعدّل)</option><option value="viewers">رابط دعوة للاطلاع فقط</option></select><button class="btn" data-inv="new">إنشاء رابط</button></div>`;
  if(ui.bks===undefined){ui.bks=null;FBS.doc(HP('backups/_index')).get().then(x=>{ui.bks=(x.exists&&x.data().list)||[];if(ui.view==='settings')render()}).catch(()=>{ui.bks=[]})}
  h+='<h2>النسخ السحابية</h2><p class="mut" style="margin:0 0 6px">كل أسبوع تنحفظ نسخة كاملة تلقائياً، ويبقى آخر ٨ نسخ. لو انمسح أو تخرّب شي، رجّع أي نسخة بضغطة.</p>';
- (ui.bks||[]).forEach(x=>{h+=`<div class="srow trow"><span>${hfull(new Date(x.t))} <span class="mut">· ${whoN(x.by)||''} · ${Math.max(1,Math.round(x.size/1024))} ك.ب</span></span><button class="btn g s" data-bk="${esc(x.id)}">استرجاع</button><span></span></div>`});
+ (ui.bks||[]).forEach(x=>{h+=`<div class="srow trow"><span>${hfull(new Date(x.t))} <span class="mut">· ${esc(whoN(x.by)||'')} · ${Math.max(1,Math.round((+x.size||0)/1024))} ك.ب</span></span><button class="btn g s" data-bk="${esc(x.id)}">استرجاع</button><span></span></div>`});
  if(ui.bks&&!ui.bks.length)h+='<p class="mut">ما فيه نسخ للحين.</p>';
  h+='<div class="acts" style="margin-top:6px"><button class="btn g" data-bk="now">حفظ نسخة الحين</button></div>';
  const A=ACC||{},others=[].concat(A.admins||[],A.editors||[],A.viewers||[]).filter(e=>e!==ME);
@@ -1145,6 +1179,8 @@ function planSec(st,rv){const pl=plOf(st.id,rv),R=rv?' data-rv="1"':'';let h=rv?
  if(canPlan())h+=`<div class="acts" style="margin-top:8px"><button class="btn g s" data-x="pledit"${R}>تعديل الخطة</button><button class="btn g s" data-x="plamt"${R}>تغيير المقدار من تاريخ</button><button class="btn g s" data-x="plpause"${R}>${ps?'استئناف':'إيقاف مؤقت'}</button><button class="btn dg s" data-x="pldel"${R}>حذف الخطة</button></div>`;
  return h}
 function savePlan(sid,pl){PCACHE.ver=(PCACHE.ver||0)+1;S.plans=S.plans||{};if(pl){pl.by=ME||'';pl.t=Date.now();S.plans[sid]=pl}else delete S.plans[sid];
+ if(SHD){const p=plRef(sid),nb=p.split('/')[1],olds=Object.keys(PLB).filter(b=>b!==nb&&PLB[b]&&PLB[b][sid]);PLB[nb]=PLB[nb]||{};if(pl)PLB[nb][sid]=clone(pl);else delete PLB[nb][sid];
+  return (pl?db.doc(p).set(clone(pl)):db.doc(p).delete()).then(()=>Promise.all(olds.map(b=>db.doc('bt/'+b+'/plans/'+sid).delete().then(()=>{delete PLB[b][sid]})))).then(()=>{plMerge();return true}).catch(e=>{toast(e&&e.code==='permission-denied'?'ما عندك صلاحية تعديل الخطط':'تعذّر الحفظ');return false})}
  const r=db.doc('plans/'+sid);return (pl?r.set(clone(pl)):r.delete()).then(()=>true).catch(e=>{toast(e&&e.code==='permission-denied'?'ما عندك صلاحية تعديل الخطط':'تعذّر الحفظ');return false})}
 const FACES=[[4,'ربع وجه'],[5,'ثلث وجه'],[8,'نصف وجه'],[11,'ثلاثة أرباع وجه'],[15,'وجه'],[23,'وجه ونصف'],[30,'وجهان'],[38,'وجهان ونصف'],[45,'ثلاثة أوجه'],[60,'أربعة أوجه']];
 const amtTxt=(n,u)=>{const f=u==='p'&&FACES.find(x=>x[0]===+n);return f?f[1]:ar(n)+' '+(+n===1?'سطر':'أسطر')};
@@ -1324,7 +1360,7 @@ let UNDO=[];
 const snap=()=>JSON.stringify([S.cfg,S.students,S.bonus,S.all]);
 function pushUndo(b){if(readOnly)return;if(b!==snap()){UNDO.push(b);if(UNDO.length>30)UNDO.shift()}showUndo()}
 function showUndo(){const u=$('#undo');if(u)u.hidden=!UNDO.length||readOnly}
-function delWeekDoc(id){if(db&&!local)db.doc('weeks/'+id).delete().catch(()=>{});else if(typeof stampPath==='function'){stampPath('weeks/'+id);lsSave();syncSoon()}else lsSave()}
+function delWeekDoc(id){if(db&&!local&&SHD){db.doc('wks/'+id).delete().catch(()=>{});myBk().forEach(b=>db.doc('bt/'+b+'/weeks/'+id).delete().catch(()=>{}))}else if(db&&!local)db.doc('weeks/'+id).delete().catch(()=>{});else if(typeof stampPath==='function'){stampPath('weeks/'+id);lsSave();syncSoon()}else lsSave()}
 function doUndo(){const b=UNDO.pop();if(!b){showUndo();return}const [c,st,bn,all]=JSON.parse(b);const J=JSON.stringify;
  if(J(c)!==J(S.cfg)){S.cfg=norm(c);saveCfg()}
  if(J(st)!==J(S.students)){S.students=st;saveSt()}
@@ -1426,7 +1462,7 @@ async function importXlsx(file){toast('جاري قراءة الملف…');
  let cnt=0;wl.forEach(n=>Object.values(weeks[n].rec).forEach(r=>cnt+=Object.keys(r).length));
  const o=document.createElement('div');o.className='ov';
  o.innerHTML=`<div class="dlg"><h2 style="margin:0 0 6px">استيراد من إكسل</h2><p style="margin:0 0 8px">الورقة «${esc(sheet)}»: ${cnt} حالة تحضير في ${wl.length} أسابيع (${wl.join('، ')}). سيُستبدل تحضير هذه الأسابيع في «${esc(TERM().name)}» بما في الملف.</p>
-  ${miss.length?`<div class="note">${miss.length} أسماء غير موجودة: ${miss.map(x=>esc(x.name)).join('، ')}<label class="chk"><input type="checkbox" id="impAdd" checked> أضفهم كطلاب جدد في <select id="impB" style="max-width:180px;min-height:36px">${S.cfg.batches.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select></label></div>`:''}
+  ${miss.length?`<div class="note">${miss.length} أسماء غير موجودة: ${miss.map(x=>esc(x.name)).join('، ')}<label class="chk"><input type="checkbox" id="impAdd" checked> أضفهم كطلاب جدد في <select id="impB" style="max-width:180px;min-height:36px">${wBatches().map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select></label></div>`:''}
   ${unknown.size?`<div class="note">حالات غير مفهومة تُتجاهل: ${[...unknown].map(esc).join('، ')}</div>`:''}${P.warn.length?`<div class="note">${P.warn.map(esc).join('<br>')}</div>`:''}
   <div class="acts" style="margin-top:12px"><button class="btn" data-x="go">استيراد</button><button class="btn g" data-x="close">إلغاء</button></div></div>`;
  o.addEventListener('click',e=>{const x=e.target.dataset.x;if(e.target===o||x==='close'){o.remove();return}if(x!=='go')return;
@@ -1489,9 +1525,9 @@ async function onMainClick(e){const t=e.target.closest('button,[data-act]');if(!
   case 'expweek':expWeek(false);break;
   case 'blank':expWeek(true);break;
   case 'addweek':TERM().weeks++;saveCfg();ui.week=NW();ui.sess=null;log('إضافة الأسبوع '+NW());toast('أُضيف الأسبوع '+NW());render();break;
-  case 'delweek':{const m=NW();if(m<=1)return;if(!canDelWeek(m)){toast('الأسبوع '+m+' هو الأسبوع الحالي حسب التاريخ، وما ينحذف');return}const w=WK(m);const has=w&&w.rec&&Object.values(w.rec).some(r=>Object.keys(r).length);
+  case 'delweek':{const m=NW();if(m<=1)return;if(SHD&&myB()){toast('حذف الأسبوع للمشرف أو المدير');return}if(!canDelWeek(m)){toast('الأسبوع '+m+' هو الأسبوع الحالي حسب التاريخ، وما ينحذف');return}const w=WK(m);const has=w&&w.rec&&Object.values(w.rec).some(r=>Object.keys(r).length);
    if(has&&!await ask('الأسبوع '+m+' فيه تحضير مسجّل وسيُحذف. متابعة؟','حذف'))return;
-   const id=wid(m);if(S.all[id])toTrash('wk','الأسبوع '+m+' من '+TERM().name,{term:TERM().id,n:m,w:clone(S.all[id])});delete S.all[id];TERM().weeks=m-1;saveCfg();if(db&&!local)db.doc('weeks/'+id).delete().catch(()=>{});else{stampPath('weeks/'+id);lsSave();syncSoon()}log('حذف الأسبوع '+m);if(ui.week>NW())ui.week=NW();ui.sess=null;toast('حُذف الأسبوع '+m);render();break}
+   const id=wid(m);if(S.all[id])toTrash('wk','الأسبوع '+m+' من '+TERM().name,{term:TERM().id,n:m,w:clone(S.all[id])});delete S.all[id];TERM().weeks=m-1;saveCfg();delWeekDoc(id);log('حذف الأسبوع '+m);if(ui.week>NW())ui.week=NW();ui.sess=null;toast('حُذف الأسبوع '+m);render();break}
   case 'holiday':{const w=week(n);if(!w.holiday&&Object.values(w.rec).some(r=>Object.keys(r).length)&&!await ask('إلغاء الأسبوع '+n+' كامل؟ فيه تحضير مسجّل، لن يُحسب وهو إجازة (ويرجع إذا استرجعت الأسبوع).','إلغاء الأسبوع'))return;
    w.holiday=!w.holiday;saveWk(n);log((w.holiday?'إلغاء الأسبوع ':'استرجاع الأسبوع ')+n);if(w.holiday)checkAdvance(n);toast(w.holiday?'الأسبوع '+n+' صار إجازة':'رجع الأسبوع '+n);render();break}
   case 'cancelsess':{const w=week(n),s=sessions(n).find(x=>x.key===ui.sess);if(w.cancel[ui.sess]){delete w.cancel[ui.sess];log('استرجاع يوم '+sessLabel(n,s))}else{
@@ -1532,7 +1568,7 @@ async function onMainChange(e){const t=e.target,D=t.dataset;
  if(t.id==='fW'){ui.stW=t.value;render();return}if(t.id==='fP'){ui.stP=t.value;render();return}if(t.id==='fB'){ui.stB=t.value;render();return}
  if(D.phone){const s=stu(D.phone),v=toL(t.value).trim();if(s&&v!==(s.phone||'')){s.phone=v;saveSt();log('جوال ولي أمر '+s.name)}return}
  if(D.ren){const s=stu(D.ren),v=t.value.trim();if(s&&v&&v!==s.name){log('تغيير اسم '+s.name+' إلى '+v);s.name=v;saveSt()}return}
- if(D.mv){const s=stu(D.mv);s.b=t.value;saveSt();log('نقل '+s.name+' إلى '+batchName(s.b));render();return}
+ if(D.mv){const s=stu(D.mv);s.b=t.value;saveSt();movePl(s);[...Object.keys(S.all)].forEach(id=>{if(SHD)persist('weeks/'+id,()=>S.all[id])});if(SHD){saveBn();saveCs();saveTr()}log('نقل '+s.name+' إلى '+batchName(s.b));render();return}
  if(D.bren){const b=S.cfg.batches.find(x=>x.id===D.bren),v=t.value.trim();if(b&&v&&v!==b.name){log('تغيير اسم '+b.name+' إلى '+v);b.name=v;saveCfg()}return}
  if(D.pren){const p=prog(D.pren),v=t.value.trim();if(p&&v&&v!==p.name){log('تغيير اسم '+p.name+' إلى '+v);p.name=v;saveCfg()}return}
  if(D.tren){const x=S.cfg.terms.find(y=>y.id===D.tren),v=t.value.trim();if(x&&v&&v!==x.name){log('تغيير اسم الفصل إلى '+v);x.name=v;saveCfg()}return}
@@ -1860,7 +1896,10 @@ async function fbRoute(){const u=authUser;
    if(!g.exists){if(ROLE==='admin'){try{await FBS.doc('registry/'+HIDV).set({title:ACC.title||'',admin:em,created:Date.now(),last:Date.now(),students:0,sups:1,off:false,pending:true})}catch(x){}}return authView('pending')}
    const R0=g.data()||{};if(R0.off)return authView('off');if(R0.pending)return authView('pending')}catch(x){}}
  fbStarted=true;AUTHV=null;document.body.classList.remove('authm');ME=em;if(ROLE==='viewer')readOnly=true;
- FBS.doc(HP('meta/access')).onSnapshot(s=>{if(s.exists){ACC=s.data();if(ui.view==='settings'&&ready)render()}},()=>{});
+ try{const x=await tmo(FBS.doc(HP('app/shard')).get(),15000,'timeout');SHD=!!x.exists}catch(e){}
+ SHSIG=accSig(ACC);if(SHD){let old='',okLS=true;try{old=localStorage.getItem('msh-shc')||'';localStorage.setItem('msh-shc',SHSIG)}catch(e){okLS=false}
+  if(okLS&&old!==SHSIG){authView('loading','جاري تجهيز بيانات حلقتك…');try{await FBS.terminate();await FBS.clearPersistence()}catch(e){}location.reload();return}}
+ FBS.doc(HP('meta/access')).onSnapshot(s=>{if(s.exists){ACC=s.data();if(SHD&&!s.metadata.fromCache&&accSig(ACC)!==SHSIG)location.reload();if(ui.view==='settings'&&ready)render()}},()=>{});
  if(ROLE==='admin')FBS.collection(HP('requests')).onSnapshot(q=>{REQS=q.docs.map(d=>d.data()).filter(x=>x&&x.email).sort((a,b)=>(a.t||0)-(b.t||0));if(ready)render()},()=>{});
  db=wrapFS(FBS);subscribe()}
 async function fbStart(){window.__wtdOK=true;authView('loading','جاري تحميل نظام الحسابات…');
@@ -1880,7 +1919,7 @@ function fdiff(a,b){const ops=[];new Set(Object.keys(a||{}).concat(Object.keys(b
 function rebase(base,local,server){const out=flat(server);fdiff(base,flat(local)).forEach(([p,v])=>{const k=JSON.stringify(p);
   Object.keys(out).forEach(o=>{const q=JSON.parse(o);if(q.length>p.length&&p.every((x,i)=>q[i]===x))delete out[o]});
   for(let i=1;i<p.length;i++)delete out[JSON.stringify(p.slice(0,i))];if(v===undefined)delete out[k];else out[k]=v});return unflat(out)}
-const bk=p=>p.startsWith('weeks/')?p.slice(6):p==='app/cases'?'@cases':null;
+const bk=p=>p.startsWith('weeks/')?p.slice(6):p==='app/cases'?'@cases':/^(wks\/|bt\/[^/]+\/weeks\/)/.test(p)?p:/^bt\/[^/]+\/app\/cases$/.test(p)?'@'+p:null;
 function wrapFS(fs){const FP=firebase.firestore.FieldPath,DEL=firebase.firestore.FieldValue.delete();
  const W=(r,path)=>({get:()=>r.get(),update:d=>r.update(d),onSnapshot:(n,e)=>r.onSnapshot({includeMetadataChanges:true},n,e),
   delete:()=>{const k=bk(path);if(k)delete BASE[k];return r.delete()},
@@ -1890,6 +1929,65 @@ function wrapFS(fs){const FP=firebase.firestore.FieldPath,DEL=firebase.firestore
    try{await r.update(...args)}catch(e){if(e&&e.code==='not-found')await r.set(d);else throw e}BASE[id]=flat(d)}});
  const Q=(q)=>({orderBy:(f,d)=>Q(q.orderBy(f,d)),limit:n=>Q(q.limit(n)),get:()=>q.get(),onSnapshot:(n,e)=>q.onSnapshot({includeMetadataChanges:true},n,e)});
  return {doc:p=>W(fs.doc(HP(p)),p),collection:p=>Q(fs.collection(HP(p)))}}
+
+function subscribeSh(){const timer=setTimeout(()=>{if(!ready){stale=true;render()}},10000);
+ const err=()=>{clearTimeout(timer);stale=true;render()};
+ const rer=()=>{if(ready){clearTimeout(timer);stale=false}render()};
+ const LDB={},STB={};let wk0=false;
+ const chk=()=>{if(!loaded.cfg)return;const B=myBk(),all=k=>B.every(b=>(LDB[b]||{})[k]);if(all('st'))loaded.st=true;if(all('bn'))loaded.bn=true;if(wk0&&all('wk'))loaded.wk=true;afterLoad()};
+ const mark=(b,k,s)=>{if(s.metadata&&s.metadata.fromCache)return;(LDB[b]=LDB[b]||{})[k]=1;chk()};
+ const startB=b=>{if(STB[b])return;STB[b]=1;const P=x=>'bt/'+b+'/'+x;
+  db.doc(P('app/students')).onSnapshot(s=>{const p=P('app/students'),sv=s.exists?clone(s.data().list||[]):[];if(s.exists)SEEN[p]=1;LASTJ[p]=stj({list:sv});sv.forEach(x=>{if(x&&x.id)SB[x.id]=b});
+   const was=pending(p),m=lmerge(p,sv,S.students.filter(x=>bkt(x.b)===b)),nv=mergeB(S.students,m,x=>bkt(x.b),b,x=>'bt/'+bkt(x.b)+'/app/students');
+   if(stj(nv)!==stj(S.students)){S.students=nv;if(was)saveSt()}mark(b,'st',s);rer()},err);
+  db.doc(P('app/bonus')).onSnapshot(s=>{const p=P('app/bonus'),sv=s.exists?clone(s.data().list||[]):[];if(s.exists)SEEN[p]=1;LASTJ[p]=stj({list:sv});sv.forEach(x=>{if(x&&x.sid&&!SB[x.sid])SB[x.sid]=b});
+   const was=pending(p),m=lmerge(p,sv,(S.bonus||[]).filter(x=>sbk(x.sid)===b)),nv=mergeB(S.bonus||[],m,x=>sbk(x.sid),b,x=>'bt/'+sbk(x.sid)+'/app/bonus');
+   if(stj(nv)!==stj(S.bonus)){S.bonus=nv;if(was)saveBn()}mark(b,'bn',s);rer()},err);
+  db.doc(P('app/cases')).onSnapshot(s=>{const p=P('app/cases'),K='@'+p,sv=s.exists?clone(s.data().m||{}):{};if(s.exists)SEEN[p]=1;LASTJ[p]=stj({m:sv});Object.values(sv).forEach(c=>{if(c&&c.sid&&!SB[c.sid])SB[c.sid]=b});
+   const lo={m:pickCs(b)},bs=BASE[K],nv=(bs&&fdiff(bs,flat(lo)).length)?(rebase(bs,lo,{m:sv}).m||{}):sv;BASE[K]=flat({m:sv});
+   const o={};Object.keys(S.cases||{}).forEach(k=>{if(sbk((S.cases[k]||{}).sid)!==b)o[k]=S.cases[k]});S.cases=Object.assign(o,nv);if(ready)render()},()=>{});
+  db.doc(P('app/trash')).onSnapshot(s=>{const p=P('app/trash'),sv=s.exists?clone(s.data().list||[]):[];if(s.exists)SEEN[p]=1;LASTJ[p]=stj({list:sv});
+   if(!pending(p)){S.trash=(S.trash||[]).filter(x=>tbk(x)!==b).concat(sv).sort((x,y)=>y.t-x.t);if(ready&&ui.view==='settings')render()}},()=>{});
+  db.collection(P('plans')).onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data());PLB[b]=o;plMerge()},()=>{});
+  db.collection(P('weeks')).onSnapshot(q=>{q.docChanges().forEach(ch=>{const id=ch.doc.id,K=P('weeks/'+id);
+    if(ch.type==='removed'){delete BASE[K];wkPut(id,b,{});return}
+    const sv=clone(ch.doc.data());SEEN[K]=1;SKF.forEach(F=>Object.values(sv[F]||{}).forEach(r=>Object.keys(r||{}).forEach(sid=>{if(!SB[sid])SB[sid]=b})));
+    const w=S.all[id],lo=w?wkPart(w,b):null,bs=BASE[K],nv=(lo&&bs&&fdiff(bs,flat(lo)).length)?rebase(bs,lo,sv):sv;BASE[K]=flat(sv);wkPut(id,b,nv)});
+   mark(b,'wk',q);rer()},err)};
+ db.doc('app/config').onSnapshot(s=>{if(!s.metadata.fromCache)CFGX=s.exists;if(!pending('app/config'))S.cfg=norm(s.exists?s.data():null);if(!s.metadata.fromCache){loaded.cfg=true;myBk().forEach(startB);chk()}rer()},err);
+ db.doc('app/brand').onSnapshot(s=>{BRAND=s.exists?(s.data()||{}):{};BRK='';if(ready&&isFB())brandManifest(hTitle())},()=>{});
+ db.doc('plans/_cfg').onSnapshot(s=>{PLCFG=s.exists?s.data():null;plMerge()},()=>{});
+ db.collection('wks').onSnapshot(q=>{q.docChanges().forEach(ch=>{const id=ch.doc.id,K='wks/'+id;
+   if(ch.type==='removed'){delete BASE[K];const w=S.all[id];if(w&&!SKF.some(F=>Object.values(w[F]||{}).some(r=>Object.keys(r||{}).length)))delete S.all[id];else wkPut(id,'',{});return}
+   const sv=clone(ch.doc.data());SEEN[K]=1;const w=S.all[id],lo=w?wkShared(w):null,bs=BASE[K],nv=(lo&&bs&&fdiff(bs,flat(lo)).length)?rebase(bs,lo,sv):sv;BASE[K]=flat(sv);wkPut(id,'',nv)});
+  if(!q.metadata.fromCache){wk0=true;chk()}rer()},err);
+ const onLog=docs=>{docs.forEach(d=>{const it=(d.data().items)||[];LG[d.id]=clone(it);const ids=new Set(it.map(x=>x.id));
+   if(LOCALLOG[d.id]&&!pending('log/'+d.id))LOCALLOG[d.id]=LOCALLOG[d.id].filter(x=>!ids.has(x.id))});if(ui.view==='settings'&&ready)render()};
+ if(ROLE==='admin'||ROLE==='sup')db.collection('log').orderBy('d','desc').limit(60).onSnapshot(q=>onLog(q.docs),()=>{});
+ else db.doc('log/'+iso(new Date())+'_'+UIDF()).onSnapshot(s=>{if(s.exists)onLog([s])},()=>{});
+}
+/* ترحيل لمرة واحدة: المدير ينسخ البيانات الحالية إلى مستندات الحلقات. القديمة تبقى كما هي (يقرأها المدير والمشرف فقط) */
+async function shardMigrate(){if(SHD||ROLE!=='admin'||!isFB()||shardMigrate.on)return;shardMigrate.on=1;
+ const o=document.createElement('div');o.className='ov';o.style.zIndex=30;o.innerHTML='<div class="dlg"><h2 style="margin:0 0 8px">جاري فصل بيانات الحلقات</h2><p>كل حلقة تصير لها بياناتها، والمعلم ما يقرأ إلا حلقته. لا تسكّر الصفحة.</p><p class="mut" id="shm">نسخة احتياطية…</p></div>';document.body.appendChild(o);
+ const st=m=>{const e=document.getElementById('shm');if(e)e.textContent=m};
+ try{flushAll();await new Promise(r=>setTimeout(r,1500));
+  const t0=Date.now();await cloudBackup(true);if(!(ui.bks&&ui.bks[0]&&ui.bks[0].t>=t0))throw new Error('backup');
+  st('قراءة البيانات…');const g=async p=>{const x=await FBS.doc(HP(p)).get({source:'server'});return x.exists?x.data():null};
+  const cfg=norm(await g('app/config')),stl=((await g('app/students'))||{}).list||[],bn=((await g('app/bonus'))||{}).list||[],cs=((await g('app/cases'))||{}).m||{},tr=((await g('app/trash'))||{}).list||[];
+  const wq=await FBS.collection(HP('weeks')).get({source:'server'}),pq=await FBS.collection(HP('plans')).get({source:'server'});
+  const BS=cfg.batches.map(b=>b.id),kb=b=>BS.includes(b)?b:'_x',SM={};stl.forEach(x=>SM[x.id]=kb(x.b));const ks=sid=>SM[sid]||'_x';
+  const B=BS.concat('_x'),W=[],put=(p,d)=>W.push([p,d]);
+  B.forEach(b=>{put('bt/'+b+'/app/students',{list:stl.filter(x=>kb(x.b)===b)});put('bt/'+b+'/app/bonus',{list:bn.filter(x=>ks(x.sid)===b)});
+   const m={};Object.keys(cs).forEach(k=>{if(ks((cs[k]||{}).sid)===b)m[k]=cs[k]});put('bt/'+b+'/app/cases',{m});
+   put('bt/'+b+'/app/trash',{list:tr.filter(x=>(x&&x.type==='st'?kb((x.data||{}).b):'_x')===b)})});
+  wq.docs.forEach(d=>{const w=d.data()||{};put('wks/'+d.id,wkShared(w));B.forEach(b=>{const p=wkPart(w,b,ks);if(Object.keys(p).length)put('bt/'+b+'/weeks/'+d.id,p)})});
+  pq.docs.forEach(d=>{if(d.id==='_cfg')return;put('bt/'+ks(d.id.replace(/_rv$/,''))+'/plans/'+d.id,d.data())});
+  st('نقل '+ar(W.length)+' مستند…');let bt=FBS.batch(),n=0,sz=0;
+  for(const [p,d] of W){const j=JSON.stringify(d).length;if(n&&(n>=400||sz+j>6e6)){await bt.commit();bt=FBS.batch();n=0;sz=0}bt.set(FBS.doc(HP(p)),clone(d));n++;sz+=j}if(n)await bt.commit();
+  for(const [p,d] of W.filter(x=>/\/app\/students$/.test(x[0]))){const x=await FBS.doc(HP(p)).get({source:'server'});if(!x.exists||((x.data().list||[]).length!==d.list.length))throw new Error('verify')}
+  st('تفعيل…');await FBS.doc(HP('app/shard')).set({v:1,t:Date.now(),by:ME,docs:W.length,students:stl.length});
+  log('فصل بيانات الحلقات');setTimeout(()=>location.reload(),600)}
+ catch(e){o.remove();shardMigrate.on=0;toast('تعذّر فصل بيانات الحلقات، والبيانات ما تغيّرت ('+((e&&(e.code||e.message))||'')+')')}}
 
 function vAccount(){if(!isFB())return '';const R={admin:'مدير',sup:'مشرف',editor:'معلم',viewer:'اطلاع فقط'};const roleOf=(e,r)=>r;
  const myN=((ACC||{}).names||{})[ME];let h=`<h2>الحساب</h2><div class="srow trow"><span>أنت داخل${myN?' باسم <b>'+esc(myN)+'</b>':''} بـ <b dir="ltr">${esc(idTxt(ME))}</b> · ${R[roleOf(ME,ROLE)]||''}</span><button class="btn g s" data-au="out">تسجيل خروج</button><span></span></div>`;
@@ -1916,7 +2014,7 @@ async function fbInit(){if(true){S.cfg=norm({title:(ACC&&ACC.title)||'',terms:[{
 
 /* ---------- start ---------- */
 window.instClick=async()=>{const p=window.__dp;if(p){window.__dp=null;try{await p.prompt()}catch(x){}return}const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent);toast(ios?'على آيفون: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»':'من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»')};
-function afterLoad(){if(ready)return;if(loaded.cfg&&loaded.st&&loaded.wk&&loaded.bn){ready=true;autoWeeks();render();if(isFB()&&ROLE==='admin')setTimeout(migrateSups,1500);if(isFB()&&!CFGX&&ROLE==='admin')fbInit()}}
+function afterLoad(){if(ready)return;if(loaded.cfg&&loaded.st&&loaded.wk&&loaded.bn){ready=true;autoWeeks();render();if(isFB()&&ROLE==='admin')setTimeout(migrateSups,1500);if(isFB()&&ROLE==='admin'&&!SHD&&CFGX)setTimeout(shardMigrate,2500);if(isFB()&&!CFGX&&ROLE==='admin')fbInit()}}
 route();
 (async()=>{const C=window.claude;const safe=p=>p.catch(()=>null);
  [dl,db,U]=C?await Promise.all([safe(C.use('downloads')),safe(C.use('db')),safe(C.use('user'))]):[null,null,null];
@@ -1925,7 +2023,7 @@ route();
  if(!db){window.__wtdOK=true;local=true;saInit();ready=true;autoWeeks();if(PTOK){portalLocal();return}render();return}
  try{if(U){ME=await U.id();const w=await U.can('data.write');if(w===false)readOnly=true}}catch(e){}
  subscribe()})();
-function subscribe(){const timer=setTimeout(()=>{if(!ready){stale=true;render()}},10000);
+function subscribe(){if(isFB()&&SHD)return subscribeSh();if(isFB())db.doc('app/shard').onSnapshot(s=>{if(s.exists&&!s.metadata.fromCache)location.reload()},()=>{});const timer=setTimeout(()=>{if(!ready){stale=true;render()}},10000);
  const err=()=>{clearTimeout(timer);stale=true;render()};
  const rer=()=>{if(ready){clearTimeout(timer);stale=false}render()};
  db.doc('app/config').onSnapshot(s=>{if(!s.metadata.fromCache)CFGX=s.exists;if(!pending('app/config'))S.cfg=norm(s.exists?s.data():null);if(!s.metadata.fromCache){loaded.cfg=true;afterLoad()}rer()},err);

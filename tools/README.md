@@ -27,3 +27,7 @@
 - t76_xss: حقن نصوص خبيثة في كل الحقول الحرة.
 - t77_install_btn: زر التثبيت ظاهر ويعمل (يحتاج نسخة الاختبار).
 - t79_phone_login: التسجيل والدخول برقم الجوال (وإخفاء الإيميل الداخلي)
+
+## فصل الحلقات (t80 واختبار القواعد)
+- t80_shard: يشتغل على `index.html` في الجذر مباشرة (بدون نسخة الاختبار): يبذر بيانات قديمة في المحاكي، ويتأكد إن المدير يرحّلها لمستندات الحلقات `bt/{حلقة}/...`، وإن كل معلم ما يحمّل ولا يكتب إلا حلقته، وإن نقل الطالب ينقل سجله وخطته.
+- rules.test.mjs: اختبار قواعد Firestore على المحاكي. المحاكي ما يتنزّل من بيئة Claude (الموقع محجوب)، فيشتغل في GitHub Actions على فرع `ci/rules-isolation` (ملف `.github/workflows/rules-isolation.yml` هناك). محلياً: `npx firebase emulators:exec --project demo-mthani --only firestore "node --test tools/rules.test.mjs"`.
