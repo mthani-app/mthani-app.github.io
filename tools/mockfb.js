@@ -1,3 +1,5 @@
+/* MOCKFAIL في localStorage: «رمز:عدد» يخلي أول عدد من عمليات الحفظ تفشل بهذا الرمز، لاختبار انقطاع الاتصال */
+function mockFail(){try{const v=localStorage.getItem('MOCKFAIL');if(!v)return;const [c,n]=v.split(':');if(+n>0){localStorage.setItem('MOCKFAIL',c+':'+(+n-1));const e=new Error('mock '+c);e.code=c;throw e}}catch(e){if(e.code)throw e}}
 (function(){if(window.firebase&&window.firebase.__mock)return;
 const LSK='MOCKFS',bc=new BroadcastChannel('mockfs');
 const load=()=>JSON.parse(localStorage.getItem(LSK)||'{}');const listeners=new Set();const notify=()=>listeners.forEach(f=>f());
@@ -6,7 +8,7 @@ class FieldPath{constructor(...p){this.p=p}}const DEL={__del:1};const clone=o=>o
 function docSnap(path,data){return {id:path.split('/').pop(),exists:data!==undefined,data:()=>clone(data),metadata:{fromCache:false,hasPendingWrites:false}}}
 function err(code){const e=new Error(code);e.code=code;return e}
 function docRef(path){return {get:async()=>docSnap(path,load()[path]),
- set:async(d,o)=>{const db=load();if(o&&o.merge&&db[path]){const dm=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')dm(a[k],b[k]);else a[k]=clone(b[k])}};dm(db[path],d)}else db[path]=clone(d);saveDB(db)},
+ set:async(d,o)=>{mockFail();const db=load();if(o&&o.merge&&db[path]){const dm=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')dm(a[k],b[k]);else a[k]=clone(b[k])}};dm(db[path],d)}else db[path]=clone(d);saveDB(db)},
  update:async(...a)=>{const db=load();if(!(path in db))throw err('not-found');const o=db[path];
   if(a.length===1&&a[0]&&!a[0].p){const m=a[0];a=[];for(const k in m)a.push({p:k.split('.')},m[k])}for(let i=0;i<a.length;i+=2){const p=typeof a[i]==='string'?a[i].split('.'):a[i].p,v=a[i+1];let c=o;for(let j=0;j<p.length-1;j++)c=c[p[j]]=(c[p[j]]&&typeof c[p[j]]==='object')?c[p[j]]:{};if(v===DEL)delete c[p[p.length-1]];else if(v&&v.__au){const L=Array.isArray(c[p[p.length-1]])?c[p[p.length-1]]:[];v.__au.forEach(x=>{if(!L.includes(x))L.push(x)});c[p[p.length-1]]=L}else c[p[p.length-1]]=clone(v)}saveDB(db)},
  delete:async()=>{const db=load();delete db[path];saveDB(db)},

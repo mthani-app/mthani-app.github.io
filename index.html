@@ -106,7 +106,7 @@ td.big{font-weight:700}
 #toast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:var(--dk);color:#fff;padding:10px 18px;border-radius:12px;z-index:30;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw}
 #toast.on{opacity:1}
 .ro .seg button,.ro .edit{pointer-events:none;opacity:.7}
-@media(max-width:640px){.row{grid-template-columns:1fr;gap:6px}.seg{width:100%}.form,.srow{grid-template-columns:1fr 1fr}.form button,.srow button{grid-column:span 2}.srow input{grid-column:span 2}.prow{grid-template-columns:1fr}.brand{font-size:26px}.brand img{height:40px}nav{margin-inline-start:0;width:100%}nav a{flex:1;text-align:center;padding:9px 6px}}
+@media(max-width:640px){.row{grid-template-columns:1fr;gap:6px}.seg{width:100%}.form,.srow{grid-template-columns:1fr 1fr}.form button,.srow button{grid-column:span 2}.srow input{grid-column:span 2}.prow{grid-template-columns:1fr}.brand{font-size:26px}.brand img{height:40px}nav{margin-inline-start:0;width:100%}nav a{flex:1 1 auto;text-align:center;padding:9px 6px}}
 .dlg.wide{max-width:780px}
 .lnk{background:none;border:0;padding:5px 0;margin:-5px 0;font:inherit;color:inherit;cursor:pointer;text-align:start;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
 .lnk:hover{text-decoration-color:currentColor}
@@ -537,13 +537,19 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
         toast('لا تملك صلاحية التعديل على هذه الصفحة');
         render();
       } else if (c === 'quota_exceeded') toast('امتلأت مساحة الحفظ');
-      else if (c === 'unavailable') {
+      else if (['unavailable', 'deadline-exceeded', 'resource-exhausted', 'aborted', 'internal', 'cancelled', 'unknown'].includes(c) && (q.tries || 0) < 6) {
+        // خلل مؤقت في الاتصال: نعيد المحاولة بنفس البيانات بعد مهلة تزيد كل مرة، بدل ما يضيع التعديل
+        q.tries = (q.tries || 0) + 1;
         q.dirty = true;
         q.again = true;
-      } else toast('تعذّر الحفظ، حاول مرة أخرى');
+      } else {
+        q.dirty = true;
+        toast('تعذّر حفظ آخر تعديل. تأكد من الإنترنت، والموقع يعيد المحاولة مع تعديلك الجاي.');
+      }
     }
+    if (!q.dirty) q.tries = 0;
     q.busy = false;
-    if (q.again) setTimeout(() => flush(path), q.dirty ? 800 : 0);
+    if (q.again) setTimeout(() => flush(path), q.dirty ? 800 * Math.pow(2, Math.min(q.tries || 0, 5)) : 0);
   }
   const LB = {};
   const lbMap = l => {
@@ -759,7 +765,7 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
     });
   }
   // للاختبارات فقط: يشتغل مع مكتبة المحاكي tools/mockfb.js، وما يرجع شي على الموقع الحقيقي
-Object.defineProperty(window, '__mt', { get: () => (window.firebase && window.firebase.__mock ? { S: () => S, stu, planSegs, segTxt, fmt: d => fmt(d) } : undefined) });
+Object.defineProperty(window, '__mt', { get: () => (window.firebase && window.firebase.__mock ? { S: () => S, stu, planSegs, planNow, planBox, segTxt, fmt: d => fmt(d), PC: () => (PCACHE.ver = (PCACHE.ver || 0) + 1) } : undefined) });
 window.__shd = () =>
     window.firebase && window.firebase.__mock ? { SHD, S, week, saveWk, saveBn, saveSt, saveCs, saveTr, stu, movePl, persist, log } : null;
   const UIDF = () => {
@@ -1009,7 +1015,7 @@ window.__shd = () =>
       h += `<div class="note tip"><span>فيه ${REQS.length} طلب انضمام ينتظر موافقتك.</span><a class="btn s" href="#settings" style="text-decoration:none;display:inline-flex;align-items:center">عرض الطلبات</a></div>`;
     if (readOnly) h += '<div class="note">وضع القراءة فقط: لا تملك صلاحية التعديل.</div>';
     if (SHD && ROLE === 'editor' && !(myB() || []).length)
-      h += '<div class="note">ما تحددت حلقتك للحين. اطلب من مدير الموقع يختار حلقتك من الإعدادات، وبعدها تظهر لك طلابها.</div>';
+      h += '<div class="note">ما تحددت حلقتك للحين. اطلب من المدير يختار حلقتك من الإعدادات، وبعدها تظهر لك طلابها.</div>';
     if (stale) h += '<div class="note">تعذّر الوصول للبيانات حالياً، قد تكون غير محدّثة.</div>';
     h += { take: vTake, stats: vStats, cases: vCases, students: vStudents, settings: vSettings, help: vHelp }[
       ui.view
@@ -1603,7 +1609,7 @@ window.__shd = () =>
       h += `<form class="form edit" id="addSt" style="margin-top:14px"><input type="text" id="stName" placeholder="اسم الطالب" autocomplete="off"><select id="stB">${wBatches()
         .map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`)
         .join('')}</select><button class="btn">إضافة</button></form>
- <details class="edit"><summary>إضافة عدة أسماء حلقة واحدة</summary><textarea id="bulk" placeholder="اسم في كل سطر"></textarea><div class="acts" style="margin-top:8px"><select id="bulkB" style="max-width:220px">${wBatches()
+ <details class="edit"><summary>إضافة عدة أسماء لحلقة واحدة</summary><textarea id="bulk" placeholder="اسم في كل سطر"></textarea><div class="acts" style="margin-top:8px"><select id="bulkB" style="max-width:220px">${wBatches()
    .map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`)
    .join('')}</select><button class="btn" data-act="bulk">إضافة الكل</button></div></details>`;
     }
@@ -2456,7 +2462,7 @@ window.__shd = () =>
     ['تغيير النقاط أو الأيام', 'من «الإعدادات»: نقاط كل حالة، ولكل برنامج أيامه ونقاطه الخاصة.'],
     [
       'إضافة معلم',
-      'أرسل له رابط الحلقة. يسوي حساب برقم جواله ويرسل طلب انضمام، وأنت توافق من «الإعدادات» وتختار صلاحيته: مدير، أو معلم يحضّر، أو اطلاع فقط.'
+      'أرسل له رابط الحلقة. يسوي حساب برقم جواله ويرسل طلب انضمام، وأنت توافق من «الإعدادات» وتختار صلاحيته (مدير، أو مشرف، أو معلم يحضّر، أو اطلاع فقط) وحلقته إذا كان معلماً.'
     ],
     [
       'أولياء الأمور',
@@ -2479,9 +2485,9 @@ window.__shd = () =>
     ],
     [
       'خطة الحفظ',
-      'المشرف أو المدير يفتح ملف الطالب ثم «إنشاء خطة»: نقطة البداية بالصفحة والسطر، والاتجاه، وعدد الأسطر أو جدول، وتاريخ البدء. الخطة تمشي لحالها على أيام الحضور وتتخطى الإجازات، ويطلع ورد اليوم والتثبيت معبّأ في نافذة الحفظ.'
+      'المشرف أو المدير يفتح ملف الطالب ثم «إنشاء خطة»: يختار السورة والآية اللي يبدأ منها، والاتجاه، والمقدار بالأسطر أو الأوجه، وتاريخ البدء. ومن تبويب «المراجعة» في نفس النافذة يضيف مراجعة للخطة. الخطة تمشي لحالها على أيام الحضور وتتخطى الإجازات، ويطلع ورد اليوم والتثبيت والمراجعة معبّأ في نافذة الحفظ.'
     ],
-    ['حلقة كل معلم', 'المدير يحدد لكل معلم حلقته من الإعدادات، ويشوف المعلم حلقته أول ما يفتح التحضير، ويقدر يعرض كل الحلقات.'],
+    ['حلقة كل معلم', 'المدير يحدد لكل معلم حلقته من الإعدادات، والمعلم يشوف طلاب حلقته بس. المشرف والمدير يشوفون كل الحلقات.'],
     ['تثبيت الموقع كتطبيق', 'آيفون: سفاري ← زر المشاركة ← «إضافة إلى الشاشة الرئيسية». أندرويد: كروم ← القائمة ← «تثبيت التطبيق».']
   ];
   function vHelp() {
@@ -3096,7 +3102,7 @@ window.__shd = () =>
     const A = ACC || {},
       others = [].concat(A.admins || [], A.editors || [], A.viewers || []).filter(e => e !== ME);
     if (others.length)
-      h += `<h2>نقل الإشراف الرئيسي</h2><p class="mut" style="margin:0 0 6px">يصير المعلم المختار مدير، وأنت تصير معلم عادي.</p><div class="form" style="grid-template-columns:minmax(0,1fr) auto"><select id="trTo">${others.map(e => `<option value="${esc(e)}">${esc((A.names || {})[e] || idTxt(e))}</option>`).join('')}</select><button class="btn" data-xfer="1">نقل</button></div>`;
+      h += `<h2>نقل صلاحية المدير</h2><p class="mut" style="margin:0 0 6px">يصير المعلم المختار المدير، وأنت تصير مشرفاً.</p><div class="form" style="grid-template-columns:minmax(0,1fr) auto"><select id="trTo">${others.map(e => `<option value="${esc(e)}">${esc((A.names || {})[e] || idTxt(e))}</option>`).join('')}</select><button class="btn" data-xfer="1">نقل</button></div>`;
     return h + actBox();
   }
   function actBox() {
@@ -3255,20 +3261,24 @@ window.__shd = () =>
     if (D.xfer) {
       const to = $('#trTo').value,
         nm = (ACC.names || {})[to] || to;
-      if (!(await ask('نقل الإشراف الرئيسي إلى ' + nm + '؟ بتصير أنت معلم عادي.', 'نقل'))) return;
+      if (!(await ask('نقل صلاحية المدير إلى ' + nm + '؟ بتصير أنت مشرفاً.', 'نقل'))) return;
       const A = {
         admins: [...(ACC.admins || [])],
+        sups: [...(ACC.sups || [])],
         editors: [...(ACC.editors || [])],
         viewers: [...(ACC.viewers || [])],
-        names: Object.assign({}, ACC.names || {})
+        names: Object.assign({}, ACC.names || {}),
+        hal: Object.assign({}, ACC.hal || {})
       };
       accRm(A, to);
       accRm(A, ME);
       A.admins.push(to);
-      A.editors.push(ME);
+      A.sups.push(ME);
+      delete A.hal[to];
+      delete A.hal[ME];
       try {
         await FBS.doc(HP('meta/access')).set(Object.assign({}, ACC, A));
-        log('نقل الإشراف الرئيسي إلى ' + nm);
+        log('نقل صلاحية المدير إلى ' + nm);
         location.reload();
       } catch (x) {
         toast('تعذّر النقل');
@@ -3439,7 +3449,7 @@ window.__shd = () =>
           segTxt(P.seg)
             .map(r => r.pg + ' · ' + r.ay)
             .join(' + ')
-        )}${P.prev.length ? ' · <span class="mut">تثبيت ' + ar(P.prev.length) + ' مقاطع</span>' : ''}</span>`;
+        )}${P.prev.length ? ' · <span class="mut">تثبيت ' + (P.prev.length === 1 ? 'مقطع' : P.prev.length === 2 ? 'مقطعين' : nMaq(P.prev.length)) + '</span>' : ''}</span>`;
     }
     if (!h && plOf(st.id, true)) {
       const P = planAt(st, dayDate(n, s.day), true);
@@ -4407,7 +4417,10 @@ window.__shd = () =>
         L = [];
         for (let i = Math.min(a, b); i <= Math.max(a, b); i++) L.push(i);
       } else {
-        if (cur < 0) break;
+        if (cur < 0) {
+          out.done = true;
+          break;
+        }
         const sq = (pl.seq || []).filter(x => +x > 0),
           k = pl.mode === 'seq' && sq.length ? +sq[si++ % sq.length] : amtAt(pl, day.iso);
         const r = snapSeg(cur, k, up);
@@ -4449,12 +4462,12 @@ window.__shd = () =>
   function segHTML(seg, lab) {
     if (!seg) return '';
     const R = segTxt(seg);
-    return `<div class="wird"><b>${lab}</b><span class="mut">${esc(bdi(fmt(seg.d)))}${seg.proj ? ' (متوقع)' : ''}</span>${R.map(r => `<div><b>${esc(r.pg)}</b> · ${esc(r.ay)} <span class="mut">(${ar(r.n)} سطر)</span></div>`).join('')}</div>`;
+    return `<div class="wird"><b>${lab}</b><span class="mut">${esc(bdi(fmt(seg.d)))}${seg.proj ? ' (متوقع)' : ''}</span>${R.map(r => `<div><b>${esc(r.pg)}</b> · ${esc(r.ay)} <span class="mut">(${nSatr(r.n)})</span></div>`).join('')}</div>`;
   }
   function thHTML(list, N) {
     if (!N) return '';
     if (!list.length) return `<div class="wird th"><b>التثبيت</b> <span class="mut">ما فيه مقاطع سابقة للحين.</span></div>`;
-    return `<div class="wird th"><b>التثبيت: آخر ${ar(list.length)} مقاطع</b>${list
+    return `<div class="wird th"><b>التثبيت: آخر ${list.length === 1 ? 'مقطع' : list.length === 2 ? 'مقطعين' : nMaq(list.length)}</b>${list
       .map(
         x =>
           `<div class="mut">${esc(bdi(fmt(x.d)))}: ${segTxt(x)
@@ -4480,11 +4493,13 @@ window.__shd = () =>
     }
     const P = planNow(st, rv),
       ps = paused(pl, iso(today0()));
-    h += `<p class="mut" style="margin:0 0 6px">${rv ? 'المراجعة ' : ''}من ${esc(planStartTxt(pl))} · ${pl.dir === 'up' ? 'من الناس صعوداً' : 'من الفاتحة نزولاً'} · ${pl.mode === 'seq' && (pl.seq || []).length ? 'مقدار لكل يوم: ' + pl.seq.map(ar).join('، ') + ' سطر (ويتكرر)' : pl.mode === 'tbl' ? 'جدول مخصص' : amtTxt(amtAt(pl, iso(today0())), pl.unit) + ' يومياً'} · يبدأ ${esc(bdi(fmt(parse(pl.start))))}${pl.abs && !rv ? ' · الغياب يؤخّر الخطة' : ''}${ps && !rv ? ' · <b style="color:var(--rd)">موقوفة مؤقتاً</b>' : ''}</p>`;
+    h += `<p class="mut" style="margin:0 0 6px">${rv ? 'المراجعة ' : ''}من ${esc(planStartTxt(pl))} · ${pl.dir === 'up' ? 'من الناس صعوداً' : 'من الفاتحة نزولاً'} · ${pl.mode === 'seq' && (pl.seq || []).length ? 'مقدار لكل يوم بالأسطر: ' + pl.seq.map(ar).join('، ') + ' (ويتكرر)' : pl.mode === 'tbl' ? 'جدول مخصص' : amtTxt(amtAt(pl, iso(today0())), pl.unit) + ' يومياً'} · يبدأ ${esc(bdi(fmt(parse(pl.start))))}${pl.abs && !rv ? ' · الغياب يؤخّر الخطة' : ''}${ps && !rv ? ' · <b style="color:var(--rd)">موقوفة مؤقتاً</b>' : ''}</p>`;
     h += P.today
       ? segHTML(P.today, rv ? 'مراجعة اليوم' : 'ورد اليوم') + thHTML(P.th, P.N)
       : '<p class="mut">' + (rv ? 'اليوم ما فيه مراجعة.' : 'اليوم ما فيه ورد للخطة.') + '</p>';
     h += segHTML(P.next, P.next ? (rv ? 'مراجعة يوم ' : 'ورد يوم ') + DAYS[P.next.d.getDay()] : '');
+    if (P.segs.done && !P.next)
+      h += `<p class="mut">${rv ? 'المراجعة' : 'الخطة'} وصلت إلى نهاية المصحف (${pl.dir === 'up' ? 'سورة الفاتحة' : 'سورة الناس'})${P.today ? '، وورد اليوم آخر ورد' : ''}.</p>`;
     const up = P.segs.filter(x => x.iso >= iso(today0())).slice(0, 14);
     if (up.length)
       h +=
@@ -4562,9 +4577,13 @@ window.__shd = () =>
     [45, 'ثلاثة أوجه'],
     [60, 'أربعة أوجه']
   ];
+  // العدد مع المعدود بالعربي: ١ سطر واحد، ٢ سطران، ٣–١٠ أسطر، ١١ فأكثر سطراً
+  const cntAr = (n, one, two, few, many) => (+n === 1 ? one : +n === 2 ? two : +n >= 3 && +n <= 10 ? ar(n) + ' ' + few : ar(n) + ' ' + many);
+  const nSatr = n => cntAr(n, 'سطر واحد', 'سطران', 'أسطر', 'سطراً');
+  const nMaq = n => cntAr(n, 'مقطع واحد', 'مقطعان', 'مقاطع', 'مقطعاً');
   const amtTxt = (n, u) => {
     const f = u === 'p' && FACES.find(x => x[0] === +n);
-    return f ? f[1] : ar(n) + ' ' + (+n === 1 ? 'سطر' : 'أسطر');
+    return f ? f[1] : nSatr(n);
   };
   const amtOpts = (v, u) => {
     v = +v || 0;
@@ -4943,7 +4962,7 @@ window.__shd = () =>
       (z.paused ? '<p class="mut">الخطة موقوفة مؤقتاً.</p>' : '') +
       box(td, sub ? 'مراجعة اليوم' : 'ورد اليوم') +
       (td && td.th.length
-        ? `<div class="wird th"><b>التثبيت: آخر ${ar(td.th.length)} مقاطع</b>${td.th.map(x => `<div class="mut">${esc(x)}</div>`).join('')}</div>`
+        ? `<div class="wird th"><b>التثبيت: آخر ${td.th.length === 1 ? 'مقطع' : td.th.length === 2 ? 'مقطعين' : nMaq(td.th.length)}</b>${td.th.map(x => `<div class="mut">${esc(x)}</div>`).join('')}</div>`
         : '') +
       box(nx, nx ? (sub ? 'مراجعة يوم ' : 'ورد يوم ') + nx.dw : '');
     return (
@@ -6859,7 +6878,8 @@ window.__shd = () =>
   let logoImg = null;
   async function getLogo() {
     if (logoImg) return logoImg;
-    const lu = S.cfg.logo || (HIDN() === 'wtd' ? 'mathani-logo.png' : '');
+    // رأس التقارير أخضر داكن: نستخدم نسخة الشعار الفاتحة عشان يبان اسم «مثاني»
+    const lu = S.cfg.logo || (HIDN() === 'wtd' ? 'mathani-logo-dark.png' : '');
     if (!lu) return null;
     const i = new Image();
     i.src = lu;
@@ -8179,7 +8199,7 @@ window.__shd = () =>
     else if (kind === 'invite')
       b = `<h1>دعوة للانضمام</h1><p>تمت دعوتك لـ«${esc((ACC && ACC.title) || (HIDV === 'wtd' ? 'حلقات جامع محمد بن سلطان' : HIDV))}» بصلاحية <b>${INVD && INVD.role === 'viewers' ? 'اطلاع فقط' : 'معلم'}</b>.</p><label class="af">اسمك<input type="text" id="aNm" autocomplete="name" placeholder="مثلاً: أبو خالد"></label><div class="aerr" id="aErr" role="alert"></div><div class="acts"><button class="btn" data-au="join">انضمام</button><button class="btn g" data-au="out">خروج</button></div>`;
     else if (kind === 'waiting')
-      b = `<h1>طلبك وصل</h1><p>أرسلنا طلبك للمعلم الرئيسي. أول ما يوافق تدخل الموقع تلقائياً، وتقدر تسكّر الصفحة وترجع لها بعدين.</p><p class="mut" dir="ltr">${em}</p>
+      b = `<h1>طلبك وصل</h1><p>أرسلنا طلبك للمدير. أول ما يوافق تدخل الموقع تلقائياً، وتقدر تسكّر الصفحة وترجع لها بعدين.</p><p class="mut" dir="ltr">${em}</p>
   <div class="acts"><button class="btn g" data-au="recheck">تحقق الحين</button><button class="btn g" data-au="out">خروج</button></div>`;
     else
       b = `<h1>تعذّر الاتصال</h1><p>${esc(extra || 'تأكد من الإنترنت وحدّث الصفحة.')}</p>${FBDBG ? `<p class="mut" dir="ltr" style="font-size:16px">${esc(FBDBG)}</p>` : ''}<div class="acts"><button class="btn" data-au="reload">تحديث</button></div>`;
@@ -8245,7 +8265,7 @@ window.__shd = () =>
         fbRoute();
       } else if (a === 'reset') {
         if (!em) return aMsg('اكتب رقم جوالك فوق، ثم اضغط «نسيت كلمة المرور» مرة ثانية');
-        if (!em.includes('@')) return aMsg('الدخول برقم الجوال: إذا نسيت كلمة المرور كلّم مدير الحلقة');
+        if (!em.includes('@')) return aMsg('الدخول برقم الجوال: إذا نسيت كلمة المرور كلّم المدير');
         await FBA.sendPasswordResetEmail(em.trim());
         aMsg('أرسلنا رابط تغيير كلمة المرور لإيميلك', 1);
       } else if (a === 'resend') {
@@ -8269,9 +8289,9 @@ window.__shd = () =>
         } catch (x) {
           return aMsg(
             x && x.code === 'permission-denied'
-              ? 'قاعدة البيانات رفضت: تأكد إن قواعد الحماية انلصقت في Rules واضغطت Publish.'
+              ? 'الموقع رفض الطلب. حدّث الصفحة وجرب مرة ثانية، وإذا تكرر كلّم المسؤول عن الموقع'
               : x && x.code === 'timeout'
-                ? 'ما قدرت أوصل لقاعدة البيانات، تأكد إنك أنشأتها.'
+                ? 'ما قدرت أوصل للبيانات، تأكد من الإنترنت وحدّث الصفحة.'
                 : 'صار خطأ: ' + ((x && x.code) || '')
           );
         }
@@ -8289,7 +8309,7 @@ window.__shd = () =>
           await tmo(FBS.doc(HP('requests/' + e)).set({ email: e, name: nm, t: Date.now() }), 20000, 'timeout');
         } catch (x) {
           return aMsg(
-            x && x.code === 'permission-denied' ? 'قاعدة البيانات رفضت الطلب: قواعد الحماية تحتاج تحديث.' : 'تعذّر الإرسال، حاول مرة ثانية'
+            x && x.code === 'permission-denied' ? 'ما انرسل الطلب. حدّث الصفحة وجرب مرة ثانية، وإذا تكرر كلّم المدير' : 'تعذّر الإرسال، حاول مرة ثانية'
           );
         }
         authView('waiting');
@@ -8313,7 +8333,7 @@ window.__shd = () =>
         } catch (x) {
           aMsg(
             x && x.code === 'permission-denied'
-              ? 'الدعوة ما قُبلت: يمكن انتهت، أو قواعد الحماية تحتاج تحديث.'
+              ? 'الدعوة ما قُبلت: يمكن انتهت أو انحذفت. اطلب رابط جديد من المدير'
               : 'تعذّر الانضمام، حاول مرة ثانية'
           );
         }
@@ -8378,12 +8398,12 @@ window.__shd = () =>
         if (e && e.code === 'timeout')
           return authView(
             'error',
-            'ما قدرت أوصل لقاعدة البيانات. تأكد إنك أنشأت Firestore Database من رابط الخطوة الخامسة، وإن الإنترنت شغال، وبعدها حدّث الصفحة.'
+            'ما قدرت أوصل للبيانات. تأكد من الإنترنت وحدّث الصفحة.'
           );
         return authView(
           'error',
           e && e.code === 'permission-denied'
-            ? 'قاعدة البيانات مقفلة: تأكد إن «قواعد الحماية» انلصقت في Firestore ثم Rules واضغطت Publish، وبعدها حدّث الصفحة.'
+            ? 'ما قدرت أفتح البيانات. حدّث الصفحة، وإذا تكرر كلّم المدير.'
             : 'تأكد من الإنترنت وحدّث الصفحة.'
         );
       }
