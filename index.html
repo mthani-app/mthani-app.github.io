@@ -96,6 +96,7 @@ th{font-size:16px;color:var(--mut);font-weight:500}
 td.n,th.n{text-align:start;white-space:normal}
 td.big{font-weight:700}
 .hb{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr) 56px;gap:10px;align-items:center;padding:5px 0}
+.crs{background:var(--card);border-radius:14px;padding:10px 12px;margin:6px 0 10px}.crs-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.crs-h b:last-child{font-size:22px}.crs-tr{position:relative;height:12px;background:color-mix(in srgb,var(--te) 14%,transparent);border-radius:99px;overflow:hidden;margin-bottom:6px}.crs-tr i{display:block;height:100%;background:var(--c,var(--te));border-radius:99px}.crs-tr s{position:absolute;top:0;bottom:0;width:2px;background:var(--ink,#333);opacity:.55}.crs-mini{display:inline-block;width:70px;height:8px;border-radius:99px;background:color-mix(in srgb,var(--te) 14%,transparent);overflow:hidden;vertical-align:middle}.crs-mini i{display:block;height:100%;background:var(--c,var(--te))}
 .hb .tr{height:22px;background:var(--card);border-radius:6px;overflow:hidden}.hb .tr i{display:block;height:100%;background:var(--c,var(--te));border-radius:6px}
 .hb span:last-child{text-align:end;font-weight:700}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
@@ -765,7 +766,7 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
     });
   }
   // للاختبارات فقط: يشتغل مع مكتبة المحاكي tools/mockfb.js، وما يرجع شي على الموقع الحقيقي
-Object.defineProperty(window, '__mt', { get: () => (window.firebase && window.firebase.__mock ? { S: () => S, stu, planSegs, planNow, planBox, segTxt, fmt: d => fmt(d), PC: () => (PCACHE.ver = (PCACHE.ver || 0) + 1) } : undefined) });
+Object.defineProperty(window, '__mt', { get: () => (window.firebase && window.firebase.__mock ? { S: () => S, stu, planSegs, planNow, planBox, courseOf, segTxt, fmt: d => fmt(d), PC: () => (PCACHE.ver = (PCACHE.ver || 0) + 1) } : undefined) });
 window.__shd = () =>
     window.firebase && window.firebase.__mock ? { SHD, S, week, saveWk, saveBn, saveSt, saveCs, saveTr, stu, movePl, persist, log } : null;
   const UIDF = () => {
@@ -1536,7 +1537,7 @@ window.__shd = () =>
     rows.forEach((r, i) => {
       h += `<tr><td>${i + 1}</td><td class="n"><button class="lnk" data-prof="${esc(r.s.id)}">${esc(r.s.name)}</button>${r.s.arch ? ' <span class="tag">مؤرشف</span>' : ''}</td><td>${esc(batchName(r.s.b))}</td>${ST.map(x => `<td>${r[x.k] || ''}</td>`).join('')}<td>${r.ty || r.tn ? r.ty + '/' + (r.ty + r.tn) : ''}</td><td>${pctT(r.pct)}</td><td>${r.bp ? sgn(r.bp) : ''}</td><td class="big"${r.pts < 0 ? ' style="color:var(--rd)"' : ''}>${num(r.pts)}</td></tr>`;
     });
-    h += '</tbody></table></div>' + hzStats() + smartBox(X);
+    h += '</tbody></table></div>' + crsStats() + hzStats() + smartBox(X);
     const t0 = today0(),
       cw = Math.min(weekByDate(), NW()),
       ws = dayDate(cw, 0);
@@ -3817,6 +3818,95 @@ window.__shd = () =>
       'تقرير-الحفظ-' + st.name
     );
   }
+  /* ---------- نسبة إنجاز المقرر ----------
+     المقرر: ما تطلبه خطة الحفظ من الطالب في الفصل الحالي (كل أيام الفصل).
+     المنجز: ما سمّعه من هذا المقرر حفظاً (غير «يعيد»)، في أي وقت.
+     يُحسب بالأوجه، وكل آية لها وزنها من وجهها. */
+  function courseOf(st) {
+    const pl = plOf(st.id, false);
+    if (!pl || !pl.start) return null;
+    const ct = S.cfg.terms.find(t => t.id === S.cfg.cur) || S.cfg.terms[0];
+    if (!ct) return null;
+    const tEnd = ct.len ? iso(addD(parse(ct.start), 7 * ct.len)) : '',
+      tset = new Set(
+        sessDays()
+          .filter(d => d.t === ct.id || (d.proj && tEnd && d.iso < tEnd))
+          .map(d => d.iso)
+      ),
+      segs = planSegs(st, 999).filter(x => tset.has(x.iso));
+    if (!segs.length) return null;
+    const m = new Uint8Array(QT);
+    hzEntries(st.id).forEach(e => {
+      if (e.h.ng === '1') return;
+      [e.h.n].concat(e.h.n2 || []).forEach(r => {
+        const g = rngG(r);
+        if (g) m.fill(1, g[0], g[1] + 1);
+      });
+    });
+    const seen = new Uint8Array(QT),
+      td = iso(today0());
+    let T = 0,
+      D = 0,
+      dT = 0,
+      dD = 0;
+    const add = (g, due) => {
+      if (g < 0 || seen[g]) return;
+      seen[g] = 1;
+      const w = 1 / PLEN[pageOf(g) - 1];
+      T += w;
+      if (m[g]) D += w;
+      if (due) {
+        dT += w;
+        if (m[g]) dD += w;
+      }
+    };
+    segs.forEach(x => {
+      const due = x.iso <= td;
+      if (x.A) {
+        let g = x.A[0];
+        for (let i = 0; i < 2000 && g >= 0; i++) {
+          add(g, due);
+          if (g === x.A[1]) break;
+          g = nextA(g, x.up);
+        }
+      } else (x.L || []).forEach(l => add(TL.G[l], due));
+    });
+    if (!T) return null;
+    return { T, D, dT, dD, p: Math.min(1, D / T), pd: dT ? Math.min(1, dD / dT) : null, full: !!ct.len };
+  }
+  // لون النسبة: أخضر إذا ماشي مع الخطة، ذهبي إذا متأخر شوي، أحمر إذا متأخر كثير
+  const crsHex = v => (v == null ? 'var(--te)' : v >= 0.85 ? '#2E9E6B' : v >= 0.6 ? '#B8893A' : '#E04F3F');
+  function crsHTML(c) {
+    if (!c) return '';
+    return `<div class="crs"><div class="crs-h"><b>إنجاز مقرر الفصل</b><b style="color:${crsHex(c.pd)}">${pctT(c.p)}</b></div><div class="crs-tr"><i style="width:${Math.round(c.p * 100)}%;--c:${crsHex(c.pd)}"></i>${c.T && c.dT < c.T ? `<s style="inset-inline-start:${Math.round((c.dT / c.T) * 100)}%" title="المطلوب حتى اليوم"></s>` : ''}</div><div class="mut">حفظ ${pgT(c.D)} من ${pgT(c.T)} وجه مقررة ${c.full === false ? 'حتى نهاية هذا الأسبوع' : 'هذا الفصل'}${c.dT ? ` · المطلوب حتى اليوم ${pgT(c.dT)} وجه، أنجز منه ${pctT(c.pd)}` : ' · ما بدأ المقرر للحين'}</div></div>`;
+  }
+  function crsStats() {
+    const R2 = calc(ui)
+      .rows.map(r => ({ st: r.s, c: courseOf(r.s) }))
+      .filter(x => x.c);
+    if (!R2.length) return '';
+    let T = 0,
+      D = 0,
+      dT = 0,
+      dD = 0;
+    R2.forEach(({ c }) => {
+      T += c.T;
+      D += c.D;
+      dT += c.dT;
+      dD += c.dD;
+    });
+    let h = `<h2>إنجاز المقرر</h2><p class="mut" style="margin-top:0">المقرر هو ما تطلبه خطة الحفظ من كل طالب في هذا الفصل، والنسبة هي اللي سمّعه منه.${R2[0].c.full ? '' : ' طول الفصل ما تحدّد، فالمقرر محسوب حتى نهاية هذا الأسبوع فقط' + (canCfg() ? '، وتحدّده من الإعدادات ← أسابيع الفصل.' : '.')}</p><div class="kpis"><div class="kpi"><b>${pctT(T ? D / T : null)}</b>إنجاز مقرر الفصل</div><div class="kpi"><b style="color:${crsHex(dT ? dD / dT : null)}">${pctT(dT ? dD / dT : null)}</b>إنجاز المطلوب حتى اليوم</div><div class="kpi"><b>${ar(R2.length)}</b>طالب عنده خطة</div></div>`;
+    h +=
+      '<div class="scroll"><table><thead><tr><th class="n">الطالب</th><th>المقرر (وجه)</th><th>أنجز</th><th>إنجاز المقرر</th><th>حتى اليوم</th></tr></thead><tbody>' +
+      R2.sort((a, b) => (a.c.pd == null ? 2 : a.c.pd) - (b.c.pd == null ? 2 : b.c.pd) || a.c.p - b.c.p)
+        .map(
+          ({ st, c }) =>
+            `<tr><td class="n"><button class="lnk" data-prof="${esc(st.id)}">${esc(st.name)}</button></td><td>${pgT(c.T)}</td><td>${pgT(c.D)}</td><td><span class="crs-mini"><i style="width:${Math.round(c.p * 100)}%;--c:${crsHex(c.pd)}"></i></span> ${pctT(c.p)}</td><td style="color:${crsHex(c.pd)};font-weight:700">${pctT(c.pd)}</td></tr>`
+        )
+        .join('') +
+      '</tbody></table></div><p class="mut">مرتبين من الأكثر تأخراً عن خطته.</p>';
+    return h;
+  }
   function hzStats() {
     const { rows } = calc(ui);
     const R2 = rows.filter(r => r.np || r.rpg || r.gn);
@@ -4495,6 +4585,7 @@ window.__shd = () =>
     }
     const P = planNow(st, rv),
       ps = paused(pl, iso(today0()));
+    if (!rv) h += crsHTML(courseOf(st));
     h += `<p class="mut" style="margin:0 0 6px">${rv ? 'المراجعة ' : ''}من ${esc(planStartTxt(pl))} · ${pl.dir === 'up' ? 'من الناس صعوداً' : 'من الفاتحة نزولاً'} · ${pl.mode === 'seq' && (pl.seq || []).length ? 'مقدار لكل يوم بالأسطر: ' + pl.seq.map(ar).join('، ') + ' (ويتكرر)' : pl.mode === 'tbl' ? 'جدول مخصص' : amtTxt(amtAt(pl, iso(today0())), pl.unit) + ' يومياً'} · يبدأ ${esc(bdi(fmt(parse(pl.start))))}${pl.abs && !rv ? ' · الغياب يؤخّر الخطة' : ''}${ps && !rv ? ' · <b style="color:var(--rd)">موقوفة مؤقتاً</b>' : ''}</p>`;
     h += P.today
       ? segHTML(P.today, rv ? 'مراجعة اليوم' : 'ورد اليوم') + thHTML(P.th, P.N)
@@ -4945,7 +5036,8 @@ window.__shd = () =>
           )
         };
       }),
-      paused: paused(pl, t)
+      paused: paused(pl, t),
+      ...(rv ? {} : { crs: (c => (c ? { p: c.p, pd: c.pd, D: c.D, T: c.T, dT: c.dT, dD: c.dD, full: c.full } : null))(courseOf(st)) })
     };
   }
   function planPortalHTML(z, sub) {
@@ -4962,6 +5054,7 @@ window.__shd = () =>
     let h =
       (sub ? '<h3 class="sh">' + sub + '</h3>' : '<h2>خطة الحفظ</h2>') +
       (z.paused ? '<p class="mut">الخطة موقوفة مؤقتاً.</p>' : '') +
+      (!sub && z.crs ? crsHTML(z.crs) : '') +
       box(td, sub ? 'مراجعة اليوم' : 'ورد اليوم') +
       (td && td.th.length
         ? `<div class="wird th"><b>التثبيت: آخر ${td.th.length === 1 ? 'مقطع' : td.th.length === 2 ? 'مقطعين' : nMaq(td.th.length)}</b>${td.th.map(x => `<div class="mut">${esc(x)}</div>`).join('')}</div>`
@@ -5050,6 +5143,7 @@ window.__shd = () =>
       h += `<details class="edit" style="margin-top:8px"><summary>بدء فصل دراسي جديد</summary><div class="form" style="grid-template-columns:minmax(0,1fr)"><input type="text" id="ntName" placeholder="اسم الفصل، مثلاً: الفصل الثاني"><div class="lbl" style="margin:4px 0 0">تاريخ البداية</div>${hpick('nts', today0(), '')}<button class="btn" data-act="newterm">بدء</button></div><p class="mut">الطلاب والحلقات والبرامج تبقى كما هي، وسجل الفصل الحالي يُحفظ وتقدر ترجع له من هنا أو من أعلى صفحة التحضير.</p></details>`;
     h += `<h2>أسابيع «${esc(t.name)}»</h2><div class="ptsg"><div style="grid-column:1/-1"><div class="lbl" style="margin-top:0">بداية الأسبوع الأول (يُضبط على الأحد)</div>${hpick('start', parse(t.start), d)}<div class="mut">يوافق الأحد ${hlong(parse(t.start))}</div></div>
  <div><div class="lbl" style="margin-top:0">عدد الأسابيع: ${t.weeks}</div>${readOnly ? '' : '<div class="acts"><button class="btn g s" data-act="addweek">+ أسبوع</button><button class="btn dg s" data-act="delweek">حذف آخر أسبوع</button></div>'}</div></div>
+ <label class="af" style="margin:10px 0 4px">طول الفصل كاملاً بالأسابيع: يُحسب منه مقرر الطالب في «نسبة إنجاز المقرر»<input type="number" id="tLen" min="1" max="60" inputmode="numeric" value="${t.len || ''}" placeholder="مثلاً: ١٨ (اتركه فاضي إذا ما تعرفه)"${d}></label>
  <label class="chk"><input type="checkbox" id="lockOpt"${S.cfg.lock === false ? '' : ' checked'}${d}> قفل الأسابيع المنتهية (تفتحها عند الحاجة بزر «فتح للتعديل»)</label>
  <p class="mut">يُضاف أسبوع جديد تلقائياً عند اكتمال تحضير آخر أسبوع، أو عند دخول أسبوع جديد في التقويم (للفصل الحالي). أسبوع الإجازة يُحسب مكتملاً.</p>
  <h2>استيراد من إكسل</h2><p class="mut" style="margin:0 0 8px">ملف تحضير بنفس شكل شيت الحلقة: الأسماء في أول عمود، والأسابيع والأيام في أول صفين. يستبدل تحضير الأسابيع الموجودة في الملف.</p>${readOnly ? '' : '<label class="btn g" style="display:inline-flex;align-items:center">اختيار ملف إكسل<input type="file" id="impX" accept=".xlsx,.xls" hidden></label>'}
@@ -6652,6 +6746,16 @@ window.__shd = () =>
       return;
     }
     if (readOnly && !/^f[WPB]$/.test(t.id)) return;
+    if (t.id === 'tLen') {
+      const tm = TERM(),
+        v = Math.round(+String(t.value).replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)));
+      if (v >= 1 && v <= 60) tm.len = v;
+      else delete tm.len;
+      saveCfg();
+      log('طول ' + tm.name + ': ' + (tm.len ? tm.len + ' أسبوع' : 'غير محدد'));
+      render();
+      return;
+    }
     if (t.id === 'lockOpt') {
       S.cfg.lock = t.checked;
       saveCfg();
@@ -7256,6 +7360,7 @@ window.__shd = () =>
         sub: batchName(st.b) + ' · ' + TERM().name,
         summary: [
           { t: 'نسبة الحضور ' + pctT(r.pct) },
+          ...((c => (c ? [{ t: 'إنجاز المقرر ' + pctT(c.p) }] : []))(courseOf(st))),
           { t: 'المجموع ' + num(r.pts || 0) + ' نقطة' },
           ...ST.filter(x => r[x.k]).map(x => ({ t: x.l + ' ' + r[x.k], hex: x.hex })),
           ...(r.ty ? [{ t: 'سمّع ' + r.ty, hex: TAS[0].hex }] : []),
