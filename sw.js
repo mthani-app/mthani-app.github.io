@@ -1,6 +1,6 @@
 /* مثاني: يفتح بدون إنترنت، ويجيب أحدث نسخة إذا توفر الإنترنت */
-var C="mthani-v32";
-var CORE=["./","./index.html","./manifest.json","./mathani-wordmark-light.svg","./mathani-logo.svg","./mathani-logo-dark.svg","./mathani-logo.png","./mathani-logo-dark.png","./mathani-icon-192.png","./mathani-icon-512.png","./mathani-apple-touch-180.png","./mathani-favicon-32.png"];
+var C="mthani-v33";
+var CORE=["./","./index.html","./manifest.json","./mathani-wordmark-light.svg","./mathani-logo.svg","./mathani-logo-dark.svg","./mathani-logo.png","./mathani-logo-dark.png","./jms-logo.png","./jms-logo-w.png","./jms-mark-w.png","./mathani-icon-192.png","./mathani-icon-512.png","./mathani-apple-touch-180.png","./mathani-favicon-32.png"];
 self.addEventListener("install",function(e){e.waitUntil(caches.open(C).then(function(c){return Promise.all(CORE.map(function(u){return c.add(u).catch(function(){});}));}).then(function(){return self.skipWaiting();}));});
 self.addEventListener("activate",function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf("mthani-")===0&&k!==C;}).map(function(k){return caches.delete(k);}));}).then(function(){return self.clients.claim();}));});
 self.addEventListener("fetch",function(e){var r=e.request;if(r.method!=="GET")return;var u=new URL(r.url);

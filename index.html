@@ -216,7 +216,7 @@ button.jz{cursor:pointer}.jz.on{border-color:var(--dk);box-shadow:inset 0 0 0 2p
 .stuin{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;justify-content:center}
 .stucard{display:flex;gap:12px;flex-wrap:wrap}.stucard>div{background:var(--card);border-radius:12px;padding:10px 16px;display:grid}.stucard b{font-size:26px;letter-spacing:2px}
 .hwn{display:grid;gap:4px;border-inline-start:4px solid var(--te)}
-.brand{flex-direction:column;align-items:flex-start!important;gap:2px!important}.brand .wm{height:46px;width:auto}.brand .bsub{font:500 16px/1.2 "IBM Plex Sans Arabic",sans-serif;color:#E9DCC0;opacity:.95}
+.brand{flex-direction:column;align-items:flex-start!important;gap:2px!important}.brand.hasmk{flex-direction:row;align-items:center!important;gap:12px!important}.brand .btx{display:flex;flex-direction:column;align-items:flex-start;gap:2px}.brand .bmk{height:54px;width:auto;flex:none}@media(max-width:640px){.brand .bmk{height:42px}}.brand .wm{height:46px;width:auto}.brand .bsub{font:500 16px/1.2 "IBM Plex Sans Arabic",sans-serif;color:#E9DCC0;opacity:.95}
 h1,.qname{font-family:"Aref Ruqaa","IBM Plex Sans Arabic",serif!important;font-weight:700}
 .alogo{height:170px!important}
 .wird{background:var(--card);border:1px solid var(--line);border-inline-start:4px solid var(--te);border-radius:12px;padding:8px 12px;margin:8px 0;display:grid;gap:3px}.wird.th{border-inline-start-color:var(--ye)}
@@ -227,7 +227,7 @@ h1,.qname{font-family:"Aref Ruqaa","IBM Plex Sans Arabic",serif!important;font-w
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img class="wm" src="mathani-wordmark-light.svg" alt="مثاني"><span class="bsub">حلقات جامع محمد بن سلطان</span></div>
+  <div class="brand hasmk"><img class="bmk" src="jms-mark-w.png" alt=""><span class="btx"><img class="wm" src="mathani-wordmark-light.svg" alt="مثاني"><span class="bsub">حلقات جامع محمد بن سلطان</span></span></div>
   <button id="inst" type="button" onclick="instClick()" aria-label="تثبيت التطبيق" title="تثبيت التطبيق"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>تثبيت</span></button><span id="sst" hidden></span>
   <nav id="nav">
     <a href="#take" data-v="take">التحضير</a>
@@ -1977,7 +1977,7 @@ window.__shd = () =>
     const lg = d.logo || (d.hid === 'wtd' ? 'mathani-logo.svg' : '');
     const tas = d.ty + d.tn;
     let h = `<div class="portal">${preview ? '<div class="note">معاينة: هذي الصفحة اللي يشوفها ولي الأمر لما يفتح رابطه الخاص.</div>' : ''}
- <div class="phero">${d.logo ? `<img src="${esc(d.logo)}" alt="">` : '<img src="mathani-logo.svg" alt="" class="lt"><img src="mathani-logo-dark.svg" alt="" class="dkl">'}<div><div class="mut">${esc(d.title)} · ${esc(d.term || '')}</div><h1>${esc(d.name)}</h1><div class="mut">${esc(d.batch || '')}</div></div></div>
+ <div class="phero">${d.logo ? `<img src="${esc(d.logo)}" alt="">` : d.hid === 'wtd' ? '<img src="jms-logo.png" alt="" class="lt"><img src="jms-logo-w.png" alt="" class="dkl">' : '<img src="mathani-logo.svg" alt="" class="lt"><img src="mathani-logo-dark.svg" alt="" class="dkl">'}<div><div class="mut">${esc(d.title)} · ${esc(d.term || '')}</div><h1>${esc(d.name)}</h1><div class="mut">${esc(d.batch || '')}</div></div></div>
  ${stuMe() === PTOK ? '<div class="acts" style="justify-content:flex-end;margin-bottom:8px"><button class="btn g s" data-stuout="1">تسجيل خروج</button></div>' : ''}${d.hz && d.hz.hw ? hwHTML(d.hz.hw) : ''}<div class="kpis"><div class="kpi"><b>${pctT(d.pct)}</b>نسبة الحضور</div><div class="kpi"><b>${num(d.pts || 0)}</b>مجموع النقاط</div>${d.rk ? `<div class="kpi"><b>${ar(d.rk)} من ${ar(d.rkn)}</b>الترتيب في الحلقة</div>` : ''}${tas ? `<div class="kpi"><b>${d.ty}/${tas}</b>مرات التسميع</div>` : ''}</div>
  <div class="sum">${ST.map(x => `<span class="pill" style="--c:${x.hex};background:var(--card)"><span class="dot"></span>${x.l}: ${(d.c || {})[x.k] || 0}</span>`).join('')}</div>${(d.sibs || []).length ? `<div class="note tip"><span>إخوانه في الحلقة:</span><span class="acts">${d.sibs.map(x => `<a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(location.pathname)}#p-${esc(x.t)}">${esc(x.n)}</a>`).join('')}</span></div>` : ''}${d.pl ? planPortalHTML(d.pl) : ''}${d.plr ? planPortalHTML(d.plr, 'المراجعة') : ''}${d.hz ? hzPortalHTML(d.hz) : ''}<h2>السجل أسبوعاً بأسبوع</h2>`;
     if (!(d.weeks || []).length) h += '<p class="mut">ما فيه تحضير مسجّل للحين.</p>';
@@ -2222,7 +2222,9 @@ window.__shd = () =>
       try {
         localStorage.setItem('msh-brand-' + HIDN(), JSON.stringify({ t: title, l: logo }));
       } catch (e) {}
-    b.innerHTML = `<img class="wm" src="mathani-wordmark-light.svg" alt="مثاني"><span class="bsub">${esc(title)}</span>`;
+    const mk = HIDN() === 'wtd' ? '<img class="bmk" src="jms-mark-w.png" alt="">' : '';
+    b.classList.toggle('hasmk', !!mk);
+    b.innerHTML = `${mk}<span class="btx"><img class="wm" src="mathani-wordmark-light.svg" alt="مثاني"><span class="bsub">${esc(title)}</span></span>`;
     document.title = 'مثاني · ' + title;
     logoImg = null;
     brandManifest(title);
@@ -6883,7 +6885,7 @@ window.__shd = () =>
   async function getLogo() {
     if (logoImg) return logoImg;
     // رأس التقارير أخضر داكن: نستخدم نسخة الشعار الفاتحة عشان يبان اسم «مثاني»
-    const lu = S.cfg.logo || (HIDN() === 'wtd' ? 'mathani-logo-dark.png' : '');
+    const lu = S.cfg.logo || (HIDN() === 'wtd' ? 'jms-logo-w.png' : '');
     if (!lu) return null;
     const i = new Image();
     i.src = lu;
@@ -7285,7 +7287,7 @@ window.__shd = () =>
   // الشهادة خلفيتها فاتحة، فنستخدم الشعار الداكن
   async function getCertLogo() {
     if (certLogo) return certLogo;
-    const lu = S.cfg.logo || (HIDN() === 'wtd' ? 'mathani-logo.png' : '');
+    const lu = S.cfg.logo || (HIDN() === 'wtd' ? 'jms-logo.png' : '');
     if (!lu) return null;
     const i = new Image();
     i.src = lu;
@@ -7370,15 +7372,17 @@ window.__shd = () =>
     let y = 120;
     const lg = await getCertLogo();
     if (lg) {
-      const lh = 120,
-        lw = (lh * lg.naturalWidth) / lg.naturalHeight;
-      c.drawImage(lg, cx - lw / 2, y - 30, lw, lh);
-      y += lh + 6;
+      // الشعار المربّع (مثل شعار الجامع) يكبر، والشعار العريض يبقى أقصر
+      const lh = lg.naturalWidth / lg.naturalHeight < 1.6 ? 200 : 120,
+        lw = Math.min((lh * lg.naturalWidth) / lg.naturalHeight, 520);
+      c.drawImage(lg, cx - lw / 2, y - 40, lw, (lw * lg.naturalHeight) / lg.naturalWidth);
+      y += (lw * lg.naturalHeight) / lg.naturalWidth + 50;
+    } else {
+      c.fillStyle = '#5b6b66';
+      c.font = '400 26px ' + F;
+      c.fillText(ar(hTitle()), cx, y);
+      y += 92;
     }
-    c.fillStyle = '#5b6b66';
-    c.font = '400 26px ' + F;
-    c.fillText(ar(hTitle()), cx, y);
-    y += 92;
     c.fillStyle = G;
     c.font = '700 84px ' + RQ;
     c.fillText(ar(o.title), cx, y);
