@@ -5104,7 +5104,7 @@ window.__shd = () =>
       .filter(b => b.sid === st.id && (b.term || 't1') === TERM().id)
       .sort((x, y) => (y.date || '').localeCompare(x.date || ''));
     const ro = readOnly ? ' disabled' : '';
-    let h = `<div class="dlg wide"><div class="phead"><div><h1>${esc(st.name)}</h1><div class="mut">${esc(batchName(st.b))} · ${esc(TERM().name)}${st.arch ? ' · مؤرشف' : ''}</div></div><div class="acts"><button class="btn g s" data-x="rep">تقرير الطالب</button><button class="btn g" data-x="close">إغلاق</button></div></div>`;
+    let h = `<div class="dlg wide"><div class="phead"><div><h1>${esc(st.name)}</h1><div class="mut">${esc(batchName(st.b))} · ${esc(TERM().name)}${st.arch ? ' · مؤرشف' : ''}</div></div><div class="acts"><button class="btn g s" data-x="cert">شهادة</button><button class="btn g s" data-x="rep">تقرير الطالب</button><button class="btn g" data-x="close">إغلاق</button></div></div>`;
     if (al) h += `<div class="note" style="border-color:var(--rd)">${al.r.map(esc).join(' · ')}</div>`;
     {
       const oc = openCase(st.id);
@@ -5186,6 +5186,10 @@ window.__shd = () =>
     const st = stu(ui.prof);
     if (t.dataset.x === 'close') {
       closeProfile();
+      return;
+    }
+    if (t.dataset.x === 'cert') {
+      openCert(st);
       return;
     }
     if (t.dataset.x === 'rep') {
@@ -7267,9 +7271,228 @@ window.__shd = () =>
       'تقرير-' + st.name
     );
   }
+  /* ---------- الشهادات: شهادة للطالب بشعار الحلقة وألوانها، بالتاريخين الهجري والميلادي ---------- */
+  const GM = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const glong = d => d.getDate() + ' ' + GM[d.getMonth()] + ' ' + d.getFullYear() + 'م';
+  const CERT_T = [
+    ['شهادة شكر وتقدير', 'تقديراً لجهوده المتميزة وانضباطه في الحلقة'],
+    ['شهادة إتمام حفظ', 'لإتمامه حفظ '],
+    ['شهادة تميّز', 'لتميّزه في الحفظ والمراجعة'],
+    ['شهادة حضور ومواظبة', 'لمواظبته على حضور الحلقة'],
+    ['شهادة إتقان', 'لإتقانه تسميع ']
+  ];
+  let certLogo = null;
+  // الشهادة خلفيتها فاتحة، فنستخدم الشعار الداكن
+  async function getCertLogo() {
+    if (certLogo) return certLogo;
+    const lu = S.cfg.logo || (HIDN() === 'wtd' ? 'mathani-logo.png' : '');
+    if (!lu) return null;
+    const i = new Image();
+    i.src = lu;
+    try {
+      await i.decode();
+      certLogo = i;
+    } catch (e) {}
+    return certLogo;
+  }
+  // يقسم النص لأسطر على عرض معيّن
+  function wrapT(c, s, w) {
+    const out = [];
+    let line = '';
+    String(s)
+      .split(/\s+/)
+      .forEach(wd => {
+        const t = line ? line + ' ' + wd : wd;
+        if (c.measureText(ar(t)).width > w && line) {
+          out.push(line);
+          line = wd;
+        } else line = t;
+      });
+    if (line) out.push(line);
+    return out;
+  }
+  async function drawCert(o) {
+    const F = '"IBM Plex Sans Arabic",Tahoma,sans-serif',
+      RQ = '"Aref Ruqaa",' + F;
+    try {
+      await Promise.all([document.fonts.load('700 30px "IBM Plex Sans Arabic"'), document.fonts.load('400 30px "IBM Plex Sans Arabic"'), document.fonts.load('700 52px "Aref Ruqaa"')]);
+    } catch (e) {}
+    const W = 1600,
+      H = 1131,
+      sc = 2,
+      G = '#0F3D33',
+      GD = '#B8893A',
+      GL = '#D9B26A',
+      CR = '#FBF7EE';
+    const cv = document.createElement('canvas');
+    cv.width = W * sc;
+    cv.height = H * sc;
+    cv._k = 0.75 / sc;
+    const c = cv.getContext('2d');
+    c.scale(sc, sc);
+    c.direction = 'rtl';
+    c.fillStyle = CR;
+    c.fillRect(0, 0, W, H);
+    // الإطار: أخضر عريض ثم خط ذهبي
+    c.strokeStyle = G;
+    c.lineWidth = 28;
+    c.strokeRect(14, 14, W - 28, H - 28);
+    c.strokeStyle = GD;
+    c.lineWidth = 3;
+    c.strokeRect(46, 46, W - 92, H - 92);
+    c.strokeStyle = GL;
+    c.lineWidth = 1.5;
+    c.strokeRect(56, 56, W - 112, H - 112);
+    // زخرفة نجمة ثمانية في الزوايا
+    const star = (x, y, r) => {
+      c.save();
+      c.translate(x, y);
+      c.fillStyle = GD;
+      for (let k = 0; k < 2; k++) {
+        c.rotate(Math.PI / 4);
+        c.fillRect(-r / 2, -r / 2, r, r);
+      }
+      c.fillStyle = CR;
+      c.beginPath();
+      c.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    };
+    [
+      [56, 56],
+      [W - 56, 56],
+      [56, H - 56],
+      [W - 56, H - 56]
+    ].forEach(([x, y]) => star(x, y, 34));
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const cx = W / 2;
+    let y = 120;
+    const lg = await getCertLogo();
+    if (lg) {
+      const lh = 120,
+        lw = (lh * lg.naturalWidth) / lg.naturalHeight;
+      c.drawImage(lg, cx - lw / 2, y - 30, lw, lh);
+      y += lh + 6;
+    }
+    c.fillStyle = '#5b6b66';
+    c.font = '400 26px ' + F;
+    c.fillText(ar(hTitle()), cx, y);
+    y += 92;
+    c.fillStyle = G;
+    c.font = '700 84px ' + RQ;
+    c.fillText(ar(o.title), cx, y);
+    y += 58;
+    // خط ذهبي تحت العنوان
+    c.fillStyle = GL;
+    c.fillRect(cx - 170, y, 340, 3);
+    c.fillStyle = GD;
+    c.fillRect(cx - 60, y - 2, 120, 7);
+    y += 70;
+    c.fillStyle = '#33413d';
+    c.font = '400 32px ' + F;
+    c.fillText(ar('يسرّ ' + hTitle() + ' أن يمنح الطالب'), cx, y);
+    y += 92;
+    c.fillStyle = G;
+    c.font = '700 72px ' + RQ;
+    c.fillText(ar(o.name), cx, y);
+    y += 82;
+    c.fillStyle = '#33413d';
+    c.font = '400 34px ' + F;
+    wrapT(c, o.reason, W - 420)
+      .slice(0, 3)
+      .forEach(l => {
+        c.fillText(ar(l), cx, y);
+        y += 52;
+      });
+    if (o.dua) {
+      y += 6;
+      c.fillStyle = GD;
+      c.font = '700 30px ' + F;
+      c.fillText(ar(o.dua), cx, y);
+    }
+    // التاريخ والتوقيعات تحت
+    const by = H - 190;
+    c.font = '400 24px ' + F;
+    c.fillStyle = '#5b6b66';
+    c.fillText(ar('التاريخ'), cx, by);
+    c.fillStyle = '#33413d';
+    c.font = '700 26px ' + F;
+    c.fillText(ar(hlong(o.date)), cx, by + 42);
+    c.font = '400 22px ' + F;
+    c.fillStyle = '#5b6b66';
+    c.fillText(ar(glong(o.date)), cx, by + 78);
+    const sig = (x, role, name) => {
+      if (!role && !name) return;
+      c.font = '400 24px ' + F;
+      c.fillStyle = '#5b6b66';
+      c.fillText(ar(role), x, by);
+      c.strokeStyle = GL;
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(x - 140, by + 70);
+      c.lineTo(x + 140, by + 70);
+      c.stroke();
+      c.font = '700 28px ' + F;
+      c.fillStyle = G;
+      c.fillText(ar(name || ''), x, by + 42);
+    };
+    sig(W - 330, o.r1, o.s1);
+    sig(330, o.r2, o.s2);
+    return cv;
+  }
+  function openCert(st) {
+    let last = {};
+    try {
+      last = JSON.parse(localStorage.getItem('msh-cert') || '{}');
+    } catch (e) {}
+    const o = document.createElement('div');
+    o.className = 'ov';
+    let ti = 0;
+    const draw = () => {
+      o.innerHTML = `<div class="dlg"><div class="phead"><div><h2 style="margin:0">شهادة: ${esc(st.name)}</h2><div class="mut">تطلع بشعار الحلقة وبالتاريخين الهجري والميلادي، وتحفظها صورة أو PDF.</div></div><button class="btn g" data-x="close">إغلاق</button></div>
+  <label class="af">نوع الشهادة<select id="cT">${CERT_T.map((x, i) => `<option value="${i}"${i === ti ? ' selected' : ''}>${x[0]}</option>`).join('')}<option value="-1"${ti === -1 ? ' selected' : ''}>عنوان آخر…</option></select></label>
+  ${ti === -1 ? `<label class="af">عنوان الشهادة<input type="text" id="cTT" value="${esc(last.tt || '')}" placeholder="مثلاً: شهادة ختم القرآن"></label>` : ''}
+  <label class="af">سبب الشهادة<input type="text" id="cR" value="${esc(ti === -1 ? '' : CERT_T[ti][1])}" placeholder="مثلاً: لإتمامه حفظ جزء عمّ"></label>
+  <label class="af">الدعاء<input type="text" id="cD" value="${esc(last.d != null ? last.d : 'سائلين الله له التوفيق والسداد')}"></label>
+  <div class="hzr"><b>التاريخ</b>${hpick('cDt', today0(), '')}</div>
+  <div class="pgrid" style="grid-template-columns:1fr 1fr"><label>صفة التوقيع الأول<input type="text" id="cR1" value="${esc(last.r1 != null ? last.r1 : 'المشرف')}"></label><label>الاسم<input type="text" id="cS1" value="${esc(last.s1 || '')}"></label>
+  <label>صفة التوقيع الثاني<input type="text" id="cR2" value="${esc(last.r2 != null ? last.r2 : 'المعلم')}"></label><label>الاسم<input type="text" id="cS2" value="${esc(last.s2 || '')}"></label></div>
+  <p class="mut">اترك صفة التوقيع واسمه فاضيين إذا ما تبيه.</p>
+  <div class="acts" style="margin-top:10px"><button class="btn" data-x="mk">عرض الشهادة</button></div></div>`;
+    };
+    draw();
+    const v = id => (($('#' + id) || {}).value || '').trim();
+    o.addEventListener('change', e => {
+      if (e.target.id === 'cT') {
+        ti = +e.target.value;
+        draw();
+      }
+    });
+    o.addEventListener('click', async e => {
+      const x = e.target.dataset.x;
+      if (e.target === o || x === 'close') {
+        o.remove();
+        return;
+      }
+      if (x === 'mk') {
+        const title = ti === -1 ? v('cTT') || 'شهادة' : CERT_T[ti][0];
+        let date = today0();
+        try {
+          date = readH('cDt');
+        } catch (er) {}
+        const d = { title, name: st.name, reason: v('cR'), dua: v('cD'), date, r1: v('cR1'), s1: v('cS1'), r2: v('cR2'), s2: v('cS2') };
+        try {
+          localStorage.setItem('msh-cert', JSON.stringify({ r1: d.r1, s1: d.s1, r2: d.r2, s2: d.s2, d: d.dua, tt: ti === -1 ? title : last.tt }));
+        } catch (er) {}
+        await openExport(() => drawCert(d), 'شهادة-' + st.name);
+      }
+    });
+    document.body.appendChild(o);
+  }
   async function openExport(spec, name) {
     toast('جاري تجهيز الصورة…');
-    const cv = await drawReport(spec);
+    const cv = typeof spec === 'function' ? await spec() : await drawReport(spec);
     const url = cv.toDataURL('image/png');
     const o = document.createElement('div');
     o.className = 'ov';

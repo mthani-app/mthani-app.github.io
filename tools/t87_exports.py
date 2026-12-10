@@ -86,7 +86,9 @@ async def main():
             chk('excel has student names', 'أحمد' in cells and 'خالد' in cells, wb.sheetnames)
         # التقرير الشهري
         await A.click('[data-mrep="1"]'); await A.wait_for_timeout(600)
-        b2 = A.locator('.ov button:not([data-x="close"])').first
+        # الشهر الحالي (الزر المميّز) لأن التحضير المسجّل في الاختبار اليوم
+        b2 = A.locator('.ov [data-mm]:not(.g)').first
+        if not await b2.count(): b2 = A.locator('.ov [data-mm]').last
         if await b2.count(): await report(lambda: b2.click(), 'monthly report')
         await A.evaluate("()=>document.querySelectorAll('.ov').forEach(x=>x.remove())")
         # تسجيل حفظ من نافذة الحفظ (معبّأ من الخطة) عشان يكون فيه تقرير حفظ
@@ -117,4 +119,5 @@ async def main():
         chk('no js errors', not errs, errs)
         await b.close()
     print('ALL OK' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
