@@ -30,6 +30,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome'); errs = []
         c = await b.new_context(viewport={'width': 1100, 'height': 900}, accept_downloads=True)
+        await c.clock.install(time='2026-12-23T10:00:00+03:00')  # يوم أربعاء ثابت: الاختبار يحتاج يوم فيه حلقة
         await c.route('https://www.gstatic.com/firebasejs/**', lambda r: r.fulfill(path=MOCK, content_type='application/javascript'))
         await c.route('https://fonts.googleapis.com/**', lambda r: r.abort())
         async def lib(r):
