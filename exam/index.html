@@ -210,7 +210,7 @@ ${S.length - done ? `<p class="mut">باقي ${ar(S.length - done)} ${S.length -
 
   /* ---------- الرسالة ---------- */
   function message() {
-    const L = ['السلام عليكم ورحمة الله وبركاته', '', 'نتائج اختبار ' + (D.halaqa ? 'حلقة ' + D.halaqa : 'الحلقة')];
+    const L = ['السلام عليكم ورحمة الله وبركاته', '', 'نتائج اختبار ' + (!D.halaqa ? 'الحلقة' : /^(ال)?حلقة(\s|$)/.test(D.halaqa) ? D.halaqa : 'حلقة ' + D.halaqa)];
     if (D.teacher) L.push('المعلم: ' + D.teacher);
     L.push(today(), '');
     const fin = [];
@@ -276,7 +276,7 @@ ${S.length - done ? `<p class="mut">باقي ${ar(S.length - done)} ${S.length -
       const k = +b.closest('[data-seg]').dataset.seg, s = st.segs[k], f = b.dataset.inc || b.dataset.dec;
       if (b.dataset.inc) s[f]++;
       else if (s[f] > 0) s[f]--;
-      D.seg = k; st.done = false; save(); exam();
+      D.seg = k; save(); exam();
       if (navigator.vibrate) try { navigator.vibrate(15); } catch (x) {}
       return;
     }
@@ -293,6 +293,7 @@ ${S.length - done ? `<p class="mut">باقي ${ar(S.length - done)} ${S.length -
       case 'back': D.cur = null; save(); render(); break;
       case 'prev': { const i = D.students.indexOf(st); D.cur = D.students[i - 1].id; D.seg = 0; save(); render(); scrollTo(0, 0); break; }
       case 'fin': {
+        if (!st.done && !st.segs.some(segTouched) && !(await ask('ما سجّلت أي شي لـ ' + st.name + '. تنهي اختباره بدرجة ٥٠ من ٥٠؟', 'إنهاء بـ ٥٠'))) return;
         st.done = true;
         const i = D.students.indexOf(st), nx = D.students.slice(i + 1).find(s => !s.done);
         toast(st.name + ': ' + ar(total(st)) + ' من ٥٠');

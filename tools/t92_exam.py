@@ -41,6 +41,15 @@ async def main():
         m = await A.inner_text('#msg')
         chk('message lines', 'حلقة الفرقان' in m and 'المعلم: أبو محمد' in m and '١. عبدالله سالم: ٤٧ من ٥٠' in m and '٢. فهد ناصر: ٤٩ من ٥٠' in m and '٣. يوسف خالد: لم يُختبر' in m and 'المتوسط: ٤٨ من ٥٠' in m, m)
         if SHOT: await A.screenshot(path=SHOT + '3.png', full_page=True)
+        chk('halaqa word not doubled', 'اختبار حلقة الفرقان' in m and 'حلقة حلقة' not in m, m)
+        # تعديل طالب منتهٍ يبقيه منتهياً بالدرجة الجديدة
+        await A.click('[data-open] >> nth=1'); await S.nth(2).locator('[data-inc="e"]').click(); await A.click('[data-act="back"]')
+        chk('edited finished student stays finished', '٢. فهد ناصر: ٤٨ من ٥٠' in await A.inner_text('#msg'))
+        # إنهاء طالب ما سُجّل له شي يطلب تأكيداً
+        await A.click('[data-open] >> nth=2'); await A.click('[data-act="fin"]'); await A.wait_for_timeout(200)
+        chk('empty exam asks first', await A.locator('.ov').count() == 1)
+        await A.click('.ov [data-a="n"]'); await A.click('[data-act="back"]')
+        chk('cancel keeps student not examined', '٣. يوسف خالد: لم يُختبر' in await A.inner_text('#msg'))
         # يبقى بعد إعادة الفتح
         await A.reload(); await A.wait_for_timeout(400)
         chk('kept after reload', await A.locator('[data-open]').count() == 3 and await A.input_value('#hal') == 'حلقة الفرقان')
