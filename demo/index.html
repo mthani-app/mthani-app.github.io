@@ -1908,7 +1908,7 @@ window.__shd = () =>
     PH ||
     (PH = (() => {
       try {
-        return JSON.parse(localStorage.getItem('mshd-ph-' + HIDN()) || '{}');
+        return JSON.parse(localStorage.getItem('mshd-ph2-' + HIDN()) || '{}');
       } catch (e) {
         return {};
       }
@@ -2056,13 +2056,23 @@ window.__shd = () =>
       const h = JSON.stringify(data[i]);
       if (PH[st.portal] !== h) jobs.push([st.portal, data[i], h]);
     });
-    const live = new Set(list.map(x => x.portal));
+    const live = new Set(list.map(x => x.portal)),
+      own = SHD && myB();
     Object.keys(PH).forEach(t => {
-      if (!live.has(t)) jobs.push([t, null]);
+      if (live.has(t)) return;
+      // المعلم ما يشوف إلا حلقته: الطالب اللي اختفى عنده ممكن انتقل لحلقة ثانية، فما ينحذف رابطه إلا إذا كان في المحذوفات
+      if (own && !(S.trash || []).some(x => x.type === 'st' && x.data && x.data.portal === t)) delete PH[t];
+      else jobs.push([t, null]);
     });
     for (const [t, d, h] of jobs) {
       try {
         if (d) {
+          // المعلم ما يشوف الإخوان في الحلقات الثانية: نبقي المكتوب منهم في الصفحة
+          if (own) {
+            const cur = await FBS.doc('portal/' + t).get({ source: 'server' }),
+              seen = new Set(S.students.map(x => x.portal).concat(d.sibs.map(x => x.t)));
+            if (cur.exists) d.sibs = d.sibs.concat((cur.data().sibs || []).filter(x => !seen.has(x.t)));
+          }
           await FBS.doc('portal/' + t).set(Object.assign({ updated: Date.now() }, d));
           PH[t] = h;
         } else {
@@ -2072,7 +2082,7 @@ window.__shd = () =>
       } catch (e) {}
     }
     try {
-      localStorage.setItem('mshd-ph-' + HIDN(), JSON.stringify(PH));
+      localStorage.setItem('mshd-ph2-' + HIDN(), JSON.stringify(PH));
     } catch (e) {}
   }
   async function portalMake(st) {
@@ -2096,7 +2106,7 @@ window.__shd = () =>
     } catch (e) {}
     delete PH[t];
     try {
-      localStorage.setItem('mshd-ph-' + HIDN(), JSON.stringify(PH));
+      localStorage.setItem('mshd-ph2-' + HIDN(), JSON.stringify(PH));
     } catch (e) {}
   }
   function weekSum(st, n) {
