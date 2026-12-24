@@ -51,6 +51,7 @@ for a in ASSETS:
     shutil.copy(os.path.join(R, a), os.path.join(D, a))
 m = json.load(open(os.path.join(R, 'manifest.json'), encoding='utf-8'))
 m['name'] = 'مثاني (نسخة تجريبية)'; m['short_name'] = 'مثاني تجريبي'
+m.pop('related_applications', None)  # النسخة التجريبية تطبيق مستقل
 json.dump(m, open(os.path.join(D, 'manifest.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 sw = open(os.path.join(R, 'sw.js'), encoding='utf-8').read()
 ver = re.search(r'var C="mthani-v(\d+)"', sw).group(1)

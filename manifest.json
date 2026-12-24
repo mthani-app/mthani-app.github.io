@@ -8,6 +8,12 @@
  "lang": "ar",
  "background_color": "#F4EFE4",
  "theme_color": "#0F3D33",
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "https://mthani-app.github.io/manifest.json"
+  }
+ ],
  "icons": [
   {
    "src": "mathani-icon-192.png",

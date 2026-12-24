@@ -10209,6 +10209,12 @@ window.__shd = () =>
   }
 
   /* ---------- start ---------- */
+  // مثبّت على هذا الجهاز من قبل: المتصفح ما يثبّته مرتين، فنخفي الزر
+  if (navigator.getInstalledRelatedApps)
+    navigator
+      .getInstalledRelatedApps()
+      .then(a => a.length && !window.__dp && ($('#inst').hidden = true))
+      .catch(() => {});
   window.instClick = async () => {
     const p = window.__dp;
     if (p) {
@@ -10222,7 +10228,9 @@ window.__shd = () =>
     toast(
       ios
         ? 'على آيفون: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»'
-        : 'من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»'
+        : /Android/i.test(navigator.userAgent)
+          ? 'إذا مثاني موجود بين تطبيقاتك فهو مثبّت. وإذا لا، من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»'
+          : 'إذا مكتوب فوق «فتح في التطبيق» فهو مثبّت عندك، اضغطها. وإذا لا، ثبّته من قائمة المتصفح'
     );
   };
   function afterLoad() {
