@@ -1135,8 +1135,15 @@ window.__shd = () =>
     const snap = ringSnap(),
       patch = ui.view === 'take' && RV.startsWith('take|') && !!main.querySelector(':scope > .tk'),
       hold = holdPos(patch);
-    if (patch) patchMain(h);
-    else main.innerHTML = h;
+    if (patch) {
+      try {
+        patchMain(h);
+      } catch (x) {
+        // لو تعذّر تحديث الجزء نرسم الصفحة كاملة، فما تختلف البطاقة عن المؤشر
+        console.error(x);
+        main.innerHTML = h;
+      }
+    } else main.innerHTML = h;
     main.classList.toggle('locked', ui.view === 'take' && !!ui.week && isLocked(ui.week));
     showUndo();
     placeSeats();
@@ -1644,7 +1651,8 @@ window.__shd = () =>
       v.prepend(i);
     }
     i.hidden = !a || !a.offsetWidth;
-    if (i.hidden) return;
+    // القائمة مخفية (قبل الدخول مثلاً): نعيد المحاولة أول ما تظهر
+    if (i.hidden) return void (NAVV = '');
     const ic = innerWidth < 1000 && a.querySelector('svg');
     const w = ic ? 58 : a.offsetWidth,
       h = ic ? 30 : a.offsetHeight,
@@ -1656,6 +1664,7 @@ window.__shd = () =>
     i.style.transform = `translate(${x}px,${y}px)`;
     if (fresh) requestAnimationFrame(() => (i.style.transition = ''));
   }
+  if (window.ResizeObserver) new ResizeObserver(() => navPill()).observe($('#nav'));
   // التنقل بين الصفحات: القديمة تطلع والجديدة تدخل، والشريط ثابت
   const goPage = () => {
     if (still() || !document.startViewTransition || document.hidden) return route();
@@ -1705,10 +1714,11 @@ window.__shd = () =>
         k = 0;
       while (i < A.length && i < B.length && same(A[i], B[i])) i++;
       while (k < A.length - i && k < B.length - i && same(A[A.length - 1 - k], B[B.length - 1 - k])) k++;
-      const end = A[A.length - k] || null;
+      const end = A[A.length - k] || null,
+        ref = end || (A.length ? A[A.length - 1].nextSibling : o.firstChild);
       for (let q = 0; q < i; q++) patchNode(A[q], B[q]);
       const tail = end ? A.slice(A.length - k) : [];
-      B.slice(i, B.length - k).forEach(x => o.insertBefore(x, end || A[A.length - 1].nextSibling));
+      B.slice(i, B.length - k).forEach(x => o.insertBefore(x, ref));
       A.slice(i, A.length - k).forEach(x => x.remove());
       tail.forEach((x, q) => patchNode(x, B[B.length - k + q]));
     }
