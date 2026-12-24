@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>اختبار الطلاب · مجمع حلقات جامع محمد بن سلطان</title>
-<meta name="theme-color" content="#0F3D33">
+<meta name="theme-color" content="#0B6B4F">
 <meta name="robots" content="noindex">
 <link rel="icon" href="../mathani-favicon-32.png">
 <link rel="apple-touch-icon" href="../mathani-apple-touch-180.png">
@@ -12,8 +12,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Aref+Ruqaa:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#F4EFE4;--ink:#1E2723;--mut:#4d4e45;--line:#E2D8C4;--card:#FFFCF5;--dk:#0F3D33;--ye:#D9B26A;--te:#8A6424;--rd:#BF3526;--ok:#217A53;--sel:#0F3D33;--selink:#fff}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0B1A16;--ink:#F4EFE4;--mut:#B3AD9C;--line:#2A3C35;--card:#13271F;--te:#D9B26A;--rd:#F07565;--ok:#5CC596;--sel:#D9B26A;--selink:#0F3D33}}
+:root{color-scheme:light;--bg:#EFF9F4;--ink:#143129;--mut:#47635A;--line:#CFE5DB;--card:#FFFFFF;--dk:#0B6B4F;--ye:#FFC93C;--te:#7A5200;--rd:#BF3526;--ok:#1B7A50;--sel:#0B6B4F;--selink:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0A1F19;--ink:#EEF8F3;--mut:#A9C4BA;--line:#28483D;--card:#12302A;--te:#FFC93C;--rd:#FF8D7E;--ok:#5CD6A0;--sel:#FFC93C;--selink:#10312A}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 "IBM Plex Sans Arabic",Tahoma,sans-serif}
 button,input,select,textarea{font-family:inherit;font-size:18px;color:inherit}
@@ -100,6 +100,30 @@ textarea{min-height:110px;resize:vertical;line-height:1.7}
 .foot img{height:110px}
 @media(prefers-color-scheme:dark){.foot .lt{display:none}}
 @media(prefers-color-scheme:light){.foot .dkl{display:none}}
+/* الهوية ٢: نفس هوية الموقع */
+h1,h2,.top .tt b{font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;font-weight:700;line-height:1.35}.top .tt b{font-size:23px}h2{font-size:23px}
+.exhead h1{font-size:clamp(23px,5vw,32px)}.top{border-radius:0 0 24px 24px}
+.panel,.seg,.dlg{border-radius:24px}.rules{border:0}.btn{border-radius:14px;transition:transform .12s}.btn:active,.cbox button:active,.arc button:active{transform:scale(.95)}
+.btn.y{color:#10312A}.btn.g{background:var(--card);border-color:transparent}.panel .btn.g,.dlg .btn.g{background:var(--bg)}
+.stu{border-color:transparent;border-radius:20px;padding:13px 16px}.badge{font-size:15px}
+.arc{position:relative;height:206px;margin-top:8px}
+.arc .scn{position:absolute;inset:0;width:100%;height:100%}.arc button,.arc .total{z-index:1}.scn path{fill:none;stroke-width:22;stroke-linecap:round;vector-effect:non-scaling-stroke}.scn .tr{stroke:color-mix(in srgb,#1FA56F 17%,var(--card))}.scn .pr{stroke:#1FA56F}
+.ovx{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:20;padding:16px;pointer-events:none}
+:root{interpolate-size:allow-keywords}
+@media(prefers-reduced-motion:no-preference){details::details-content{height:0;opacity:0;overflow:clip;transition:height .36s cubic-bezier(.22,.9,.3,1),opacity .3s,content-visibility .36s allow-discrete}details[open]::details-content{height:auto;opacity:1}}
+.cbox .plus small{min-height:42px}
+/* أزرار بارزة تنزل مع الضغطة */
+:root{--ed:#C3DDD2}@media(prefers-color-scheme:dark){:root{--ed:#0A231C}}
+.cbox{overflow:visible}html[dir] :is(.btn,.cbox button,.stu){border:2px solid var(--ed);box-shadow:0 4px 0 var(--ed);margin-bottom:4px;border-radius:16px;transition:transform .16s,box-shadow .16s,background-color .22s}
+html[dir] .btn.g{background:var(--card)}html[dir] .btn:not(.g):not(.dg):not(.y):not(.wa){background:#14865F;border-color:#14865F;box-shadow:0 4px 0 #0A5A3F}html[dir] .btn.y{border-color:#FFC93C;box-shadow:0 4px 0 #D99A12}html[dir] .btn.wa{background:#14803F;border-color:#14803F;box-shadow:0 4px 0 #0B5529}
+html[dir] .c-err .plus{border-color:color-mix(in srgb,var(--rd) 34%,var(--card));box-shadow:0 4px 0 color-mix(in srgb,var(--rd) 34%,var(--card))}html[dir] .c-hes .plus{border-color:color-mix(in srgb,var(--ye) 60%,var(--card));box-shadow:0 4px 0 color-mix(in srgb,var(--ye) 60%,var(--card))}
+html[dir] :is(.btn,.cbox button,.stu):active{transform:translateY(4px);box-shadow:0 0 0 var(--ed)}
+.arc button{position:absolute;width:58px;height:58px;margin:-29px;border-radius:50%;border:3px solid #fff;background:var(--a);color:var(--b);font-weight:700;font-size:24px;line-height:1;padding:0;transition:transform .16s}
+.arc button.on{box-shadow:0 0 0 5px #FFC93C}.arc button.low{background:#BF3526;color:#fff}
+.arc .total{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:none;color:var(--ink);padding:0}.arc .total b{font-size:46px;line-height:1.15}.arc .total small{font-size:16px;opacity:1}
+.seg{scroll-margin-top:92px;padding:16px}.seg.cur{border-color:var(--ye)}.seg-h select{min-height:44px}.seg-h input[type=text]{min-height:44px}
+.cbox{border:0;gap:6px;border-radius:18px}.cbox .plus{border-radius:18px;min-height:74px}.cbox .minus{border-radius:18px;color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.btn,.arc button{transition:none}}
 @media print{.top{position:static}.acts,.x,.nav2,.noprint{display:none!important}}
 </style>
 </head>
@@ -150,7 +174,7 @@ textarea{min-height:110px;resize:vertical;line-height:1.7}
   const toast = m => {
     document.querySelectorAll('.toast').forEach(x => x.remove());
     const t = document.createElement('div');
-    t.className = 'toast'; t.textContent = m; document.body.appendChild(t);
+    t.className = 'toast'; t.textContent = m; document.body.appendChild(t); mv(t, { opacity: 0, transform: 'translateY(24px)' }, 360);
     clearTimeout(tt); tt = setTimeout(() => t.remove(), 2200);
   };
   const ask = (msg, yes) => new Promise(ok => {
@@ -159,9 +183,11 @@ textarea{min-height:110px;resize:vertical;line-height:1.7}
     o.innerHTML = `<div class="dlg"><p>${esc(msg)}</p><div class="acts"><button class="btn dg" data-a="y">${esc(yes)}</button><button class="btn g" data-a="n">رجوع</button></div></div>`;
     o.addEventListener('click', e => {
       const a = e.target.dataset.a;
-      if (a || e.target === o) { o.remove(); ok(a === 'y'); }
+      if (a || e.target === o) { leave(o); ok(a === 'y'); }
     });
     document.body.appendChild(o);
+    mv(o.firstChild, { opacity: 0, transform: 'translateY(56px) scale(.96)' }, 380);
+    mv(o, { opacity: 0 }, 220);
   });
 
   /* ---------- الصفحة الرئيسية ---------- */
@@ -226,12 +252,37 @@ ${S.length - done ? `<p class="mut">باقي ${ar(S.length - done)} ${S.length -
   }
 
   /* ---------- شاشة التسميع ---------- */
+  const ang = k => (Math.PI * (k + 0.5)) / 5;
+  const spot = a => [50 + 37 * Math.cos(a), 154 - 104 * Math.sin(a)];
+  // مسار يمر على المقاطع الخمسة، ويتلوّن بين المقاطع اللي بدأ تسميعها
+  function track(st) {
+    const line = k => {
+      let d = '';
+      for (let i = 0; i <= 12; i++)
+        d +=
+          (i ? 'L' : 'M') +
+          spot(ang(k + i / 12))
+            .map(z => z.toFixed(2))
+            .join(' ');
+      return d;
+    };
+    const on = k => st.done || (segTouched(st.segs[k]) && segTouched(st.segs[k + 1]));
+    const K = [0, 1, 2, 3];
+    return K.map(k => `<path class="tr" d="${line(k)}"/>`).join('') + K.filter(on).map(k => `<path class="pr" d="${line(k)}"/>`).join('');
+  }
   function exam() {
     const st = D.students.find(s => s.id === D.cur);
     if (!st) { D.cur = null; save(); return home(); }
     const i = D.students.indexOf(st);
-    let h = `<div class="exhead"><button class="btn g s" data-act="back">← الطلاب</button><h1>${esc(st.name)}</h1>
-<div class="total"><b id="tot">${ar(total(st))}</b><small>من ٥٠</small></div></div>`;
+    let h = `<div class="exhead"><button class="btn g s" data-act="back">← الطلاب</button><h1>${esc(st.name)}</h1></div>
+<div class="arc" role="group" aria-label="المقاطع الخمسة">${st.segs
+      .map((s, k) => {
+        const g = segGrade(s),
+          c = ['#FFE08A;--b:#5B4200', '#FFB8A3;--b:#6B2412', '#A9DCFA;--b:#0F4563', '#C9F0B5;--b:#24501A', '#DCCBFB;--b:#432A78'][k],
+          p = spot(ang(k));
+        return `<button data-go="${k}" class="${k === D.seg ? 'on' : ''}${g < 7 ? ' low' : ''}" style="--a:${c};left:${p[0].toFixed(1)}%;top:${Math.round(p[1])}px" aria-label="المقطع ${ar(k + 1)}، درجته ${ar(g)} من ١٠">${ar(g)}</button>`;
+      })
+      .join('')}<svg class="scn" viewBox="0 0 100 206" preserveAspectRatio="none" aria-hidden="true">${track(st)}</svg><div class="total"><b id="tot">${ar(total(st))}</b><small>من ٥٠</small></div></div>`;
     st.segs.forEach((s, k) => {
       const g = segGrade(s), r = s.h % 3;
       h += `<section class="seg${k === D.seg ? ' cur' : ''}" data-seg="${k}">
@@ -248,7 +299,26 @@ ${S.length - done ? `<p class="mut">باقي ${ar(S.length - done)} ${S.length -
     $('#app').innerHTML = h;
   }
 
-  const render = () => { (D.cur ? exam : home)(); };
+  /* ---------- الحركة: دخول وخروج بسلاسة ---------- */
+  const EZ = 'cubic-bezier(.22,.9,.3,1)';
+  const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches || !Element.prototype.animate;
+  const mv = (el, from, ms, delay = 0) => el && !still() && el.animate([from, { opacity: 1, transform: 'none' }], { duration: ms, delay, easing: EZ, fill: 'backwards' });
+  let shown;
+  const render = () => {
+    const was = shown;
+    shown = D.cur || '';
+    (D.cur ? exam : home)();
+    if (was === undefined || was === shown) return;
+    [...$('#app').children].slice(0, 8).forEach((e, i) => mv(e, { opacity: 0, transform: shown ? 'translateX(-34px)' : 'translateX(34px)' }, 400, i * 40));
+    document.querySelectorAll('.arc button').forEach((e, i) => mv(e, { opacity: 0, transform: 'scale(.3)' }, 420, 160 + i * 50));
+  };
+  const leave = o => {
+    if (still()) return o.remove();
+    o.className = 'ovx';
+    o.inert = true;
+    o.firstChild.animate([{}, { opacity: 0, transform: 'translateY(44px) scale(.97)' }], { duration: 230, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' });
+    o.animate([{}, { opacity: 0 }], { duration: 230, fill: 'forwards' }).onfinish = () => o.remove();
+  };
 
   /* ---------- الأحداث ---------- */
   document.addEventListener('input', e => {
@@ -267,6 +337,7 @@ ${S.length - done ? `<p class="mut">باقي ${ar(S.length - done)} ${S.length -
     if (!b) return;
     const st = D.students.find(s => s.id === D.cur);
     if (b.dataset.open) { D.cur = b.dataset.open; const x = D.students.find(s => s.id === D.cur); D.seg = Math.max(0, x.segs.findIndex(s => !segTouched(s))); if (D.seg < 0) D.seg = 0; save(); render(); scrollTo(0, 0); return; }
+    if (b.dataset.go) { D.seg = +b.dataset.go; save(); exam(); document.querySelector(`[data-seg="${D.seg}"]`).scrollIntoView({ block: 'start', behavior: still() ? 'auto' : 'smooth' }); return; }
     if (b.dataset.del) {
       const x = D.students.find(s => s.id === b.dataset.del);
       if (await ask('حذف ' + x.name + ' ودرجاته؟', 'حذف')) { D.students = D.students.filter(s => s !== x); save(); render(); }
@@ -277,6 +348,8 @@ ${S.length - done ? `<p class="mut">باقي ${ar(S.length - done)} ${S.length -
       if (b.dataset.inc) s[f]++;
       else if (s[f] > 0) s[f]--;
       D.seg = k; save(); exam();
+      const c = $(`[data-go="${k}"]`);
+      if (c && !still()) c.animate([{ transform: 'scale(1.22)' }, { transform: 'none' }], { duration: 340, easing: EZ });
       if (navigator.vibrate) try { navigator.vibrate(15); } catch (x) {}
       return;
     }
@@ -314,6 +387,23 @@ ${S.length - done ? `<p class="mut">باقي ${ar(S.length - done)} ${S.length -
         break;
     }
   });
+  // الزر يتفاعل مع الضغطة حتى بعد إعادة الرسم
+  document.addEventListener(
+    'click',
+    e => {
+      const b = e.target.closest('button');
+      if (!b || still()) return;
+      const all = () => [...document.querySelectorAll('#app button')],
+        i = all().indexOf(b),
+        page = D.cur;
+      requestAnimationFrame(() => {
+        if (page !== D.cur) return;
+        const n = b.isConnected ? b : all()[i];
+        if (n) n.animate([{ transform: 'translateY(4px) scale(.97)' }, { transform: 'translateY(-2px) scale(1.02)', offset: 0.5 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
+      });
+    },
+    true
+  );
   render();
   window.__exam = { D: () => D, message, segGrade };
 })();
