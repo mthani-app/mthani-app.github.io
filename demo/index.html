@@ -605,7 +605,7 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
       const q = Q[p];
       if (q && q.dirty) {
         clearTimeout(q.t);
-        flush(p);
+        flush(p, true);
       }
     });
   }
@@ -620,9 +620,9 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
         flushAll();
       } catch (e) {}
   });
-  async function flush(path) {
+  async function flush(path, force) {
     const q = Q[path];
-    if (q.busy) {
+    if (q.busy && !force) {
       q.again = true;
       return;
     }
@@ -632,7 +632,16 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
     try {
       const d = clone(q.get());
       if (!shSkip(path, d)) {
-        await db.doc(path).set(d);
+        const w = db.doc(path).set(d);
+        // بدون إنترنت لا يرد الخادم، لكن التعديل محفوظ في الجهاز: لا ننتظر أكثر من ثانية ونصف حتى لا تتوقف التعديلات التالية
+        if (await Promise.race([w.then(() => 0), new Promise(r => setTimeout(() => r(1), 1500))]))
+          w.catch(e => {
+            if (e && e.code === 'permission-denied') {
+              readOnly = true;
+              toast('لا تملك صلاحية التعديل على هذه الصفحة');
+              render();
+            } else persist(path, q.get);
+          });
         if (/^bt\//.test(path)) {
           SEEN[path] = 1;
           LASTJ[path] = stj(d);
@@ -640,7 +649,7 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
       }
     } catch (e) {
       const c = e && e.code;
-      if (c === 'invalid_argument' || c === 'permission-denied') {
+      if (c === 'invalid-argument' || c === 'permission-denied') {
         readOnly = true;
         toast('لا تملك صلاحية التعديل على هذه الصفحة');
         render();
@@ -769,6 +778,7 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
     });
     return o;
   }
+  const emp0 = v => !!v && typeof v === 'object' && !Object.keys(v).length;
   function wkPart(w, b, f) {
     f = f || sbk;
     const o = {};
@@ -778,7 +788,7 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
       Object.keys(M).forEach(k => {
         const r = M[k] || {};
         Object.keys(r).forEach(sid => {
-          if (f(sid) === b) {
+          if (f(sid) === b && !emp0(r[sid])) {
             o[F] = o[F] || {};
             o[F][k] = o[F][k] || {};
             o[F][k][sid] = r[sid];
@@ -810,7 +820,10 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
         });
         const N = (nv || {})[F] || {};
         Object.keys(N).forEach(k => {
-          M[k] = Object.assign(M[k] || {}, N[k]);
+          M[k] = M[k] || {};
+          Object.keys(N[k] || {}).forEach(sid => {
+            if (!emp0(N[k][sid])) M[k][sid] = N[k][sid];
+          });
         });
         o[F] = M;
       });
@@ -862,6 +875,14 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
     S.plans = o;
     PCACHE.ver = (PCACHE.ver || 0) + 1;
     if (ready) render();
+  }
+  function movedB(L) {
+    if (!SHD) return;
+    L.forEach(movePl);
+    Object.keys(S.all).forEach(id => persist('weeks/' + id, () => S.all[id]));
+    saveBn();
+    saveCs();
+    saveTr();
   }
   function movePl(st) {
     if (!SHD || !canPlan()) return;
@@ -1037,7 +1058,7 @@ window.__shd = () =>
   }
   function autoWeeks() {
     if (readOnly) return;
-    const t = S.cfg.terms.find(x => x.id === S.cfg.cur);
+    const t = TNOW();
     if (!t) return;
     const w = weekByDate(t);
     if (w > t.weeks) {
@@ -1114,7 +1135,7 @@ window.__shd = () =>
       main.innerHTML = '<div class="empty">جاري التحميل…</div>';
       return;
     }
-    if (!ui.term || !S.cfg.terms.some(t => t.id === ui.term)) ui.term = S.cfg.cur;
+    if (!ui.term || !S.cfg.terms.some(t => t.id === ui.term)) ui.term = TNOW().id;
     document.querySelectorAll('#nav a').forEach(x => x.classList.toggle('on', x.dataset.v === ui.view));
     if (NAVV !== ui.view) navPill();
     document.body.classList.toggle('ro', readOnly);
@@ -1306,6 +1327,11 @@ window.__shd = () =>
     return grouped(AS()).filter(g => g.items.length && (!mh || ui.allH || mh.includes(g.b.id)));
   };
   const ringGroup = (gs, r) => gs.find(g => g.b.id === ui.hb) || gs.find(g => g.items.some(x => !r[x.id])) || gs[0];
+  // الحلقة المعروضة وحدها في عرض «الحلقة»
+  const ringVis = () => {
+    const L = ringGroups();
+    return ringOn() && L.length > 1 ? L.find(g => g.b.id === ui.hb) || null : null;
+  };
   // بعد تحضير الطالب ينتقل للي بعده اللي ما تحضّر
   function ringNext(sid, r, go) {
     if (!go || !ringOn()) return;
@@ -4148,7 +4174,7 @@ window.__shd = () =>
     {
       const hw = !h ? hzHwBefore(st.id, n, s) : null;
       if (hw && (okR(hw.n) || okR(hw.r) || hw.x))
-        t += `<span class="hzc mut"><b>الواجب:</b> ${esc([okR(hw.n) ? 'حفظ ' + rngTxt(hw.n) : '', okR(hw.r) ? 'مراجعة ' + rngTxt(hw.r) : '', hw.x || ''].filter(Boolean).join(' · '))}</span>`;
+        t += `<span class="hzc mut"><b>الواجب:</b> ${esc([okR(hw.n) ? 'حفظ ' + hzTxt(hw, 'n') : '', okR(hw.r) ? 'مراجعة ' + rngTxt(hw.r) : '', hw.x || ''].filter(Boolean).join(' · '))}</span>`;
     }
     return `<div class="hzl">${t}${ro ? '' : `<button class="xb hzb" data-hz="${esc(st.id)}">📖 ${h ? 'تعديل الحفظ' : 'الحفظ والمراجعة'}</button>`}</div>`;
   }
@@ -4210,7 +4236,7 @@ window.__shd = () =>
       o = document.createElement('div');
     o.className = 'ov';
     let G = { n: h.ng || '', r: h.rg || '' };
-    o.innerHTML = `<div class="dlg hzd"><div class="phead"><div><h2 style="margin:0">${esc(st.name)}</h2><div class="mut">${s.gen ? '' : esc(s.pname) + ' · '}${DAYS[s.day]} ${bdi(fmt(dayDate(n, s.day)))}${L ? ' · آخر حفظ: ' + esc(rngTxt(L.h.n)) : ''}</div></div><button class="btn g" data-x="close">إغلاق</button></div>
+    o.innerHTML = `<div class="dlg hzd"><div class="phead"><div><h2 style="margin:0">${esc(st.name)}</h2><div class="mut">${s.gen ? '' : esc(s.pname) + ' · '}${DAYS[s.day]} ${bdi(fmt(dayDate(n, s.day)))}${L ? ' · آخر حفظ: ' + esc(hzTxt(L.h, 'n')) : ''}</div></div><button class="btn g" data-x="close">إغلاق</button></div>
  ${PA ? segHTML(PA.seg, 'ورد الخطة اليوم') + thHTML(PA.prev, PA.N) : ''}${PR ? segHTML(PR.seg, 'ورد المراجعة اليوم') : ''}${hzRangeHTML('n', nr, 'الحفظ الجديد')}<div class="mut" id="n2i">${n2 ? 'ويشمل أيضاً: ' + esc(n2.map(rngTxt).join(' + ')) : ''}</div>${gradeHTML('n', G.n, h.ne, h.nt || 0)}<hr>${hzRangeHTML('r', h.r, 'المراجعة')}<div class="mut">${r2 ? 'ويشمل أيضاً: ' + esc(r2.map(rngTxt).join(' + ')) : ''}</div>${gradeHTML('r', G.r, h.re, null)}<hr>${hwBlock(h, nr, PA)}
  <div class="acts" style="margin-top:12px"><button class="btn" data-x="save">حفظ</button>${hzOf(n, s.key)[sid] ? '<button class="btn dg" data-x="del">مسح السجل</button>' : ''}</div></div>`;
     const num = id => {
@@ -4344,19 +4370,23 @@ window.__shd = () =>
           if (cnt('ne')) v.ne = cnt('ne');
           if (cnt('nt')) v.nt = cnt('nt');
         }
-        if (nr2 && n2) v.n2 = n2;
+        if (nr2 && n2 && okR(h.n) && nr2[2] === h.n[2] && nr2[3] === h.n[3]) v.n2 = n2;
         if (rr) {
           v.r = rr;
           if (G.r) v.rg = G.r;
           if (cnt('re')) v.re = cnt('re');
         }
-        if (rr && r2) v.r2 = r2;
+        if (rr && r2 && okR(h.r) && rr[2] === h.r[2] && rr[3] === h.r[3]) v.r2 = r2;
         const wn = read('w'),
           wv = read('v'),
           wx = (($('#wx') || {}).value || '').trim();
         if (wn || wv || wx) {
           v.hw = {};
-          if (wn) v.hw.n = wn;
+          if (wn) {
+            v.hw.n = wn;
+            const nx = PA && PA.next && !(h.hw && okR(h.hw.n)) ? segTxt(PA.next).map(q => q.rng) : h.hw && okR(h.hw.n) ? [h.hw.n].concat(h.hw.n2 || []) : [];
+            if (nx.length > 1 && String(nx[0]) === String(wn)) v.hw.n2 = nx.slice(1);
+          }
           if (wv) v.hw.r = wv;
           if (wx) v.hw.x = wx;
         }
@@ -4439,7 +4469,7 @@ window.__shd = () =>
         gn++;
       }
       er += +e.h.ne || 0;
-      np += rngPages(e.h.n);
+      np += [e.h.n].concat(e.h.n2 || []).reduce((a, r) => a + rngPages(r), 0);
     });
     let h = `<h2>الحفظ والمراجعة</h2><div class="kpis"><div class="kpi"><b>${pgT(S0.juz)}</b>جزء محفوظ</div><div class="kpi"><b>${pgT(S0.pg)}</b>وجه</div><div class="kpi"><b>${pgT(np)}</b>وجه حفظه عندنا</div><div class="kpi"><b>${gn ? GRM[String(Math.round(gs / gn))].l : '—'}</b>متوسط التقييم</div></div>`;
     h += `<p class="mut" style="margin:8px 0 4px">الأجزاء: كل مربع جزء، ولونه حسب المحفوظ منه.${readOnly ? '' : ' اضغط على الجزء اللي كان حافظه قبل ما ينضم للحلقة.'}</p>${juzGrid(S0.jz, st.pre, !readOnly)}`;
@@ -4467,10 +4497,10 @@ window.__shd = () =>
       .map(e => ({
         cells: [
           fmt(e.d),
-          rngTxt(e.h.n) || '—',
+          hzTxt(e.h, 'n') || '—',
           e.h.ng ? GRM[e.h.ng].l : '—',
           (+e.h.ne || 0) + (+e.h.nt ? ' / ' + e.h.nt : ''),
-          rngTxt(e.h.r) || '—',
+          hzTxt(e.h, 'r') || '—',
           e.h.rg ? GRM[e.h.rg].l : '—'
         ]
       }));
@@ -4481,7 +4511,7 @@ window.__shd = () =>
         summary: [
           { t: 'المحفوظ ' + pgT(S0.juz) + ' جزء' },
           { t: pgT(S0.pg) + ' وجه' },
-          ...(hzLast(st.id) ? [{ t: 'آخر حفظ: ' + rngTxt(hzLast(st.id).h.n) }] : [])
+          ...(hzLast(st.id) ? [{ t: 'آخر حفظ: ' + hzTxt(hzLast(st.id).h, 'n') }] : [])
         ],
         cols: [
           { t: 'التاريخ', w: 110 },
@@ -4718,7 +4748,7 @@ window.__shd = () =>
     if (!E.length) return null;
     const e = E[E.length - 1],
       w = e.h.hw;
-    return { d: fmt(e.d), n: okR(w.n) ? rngTxt(w.n) : '', r: okR(w.r) ? rngTxt(w.r) : '', x: w.x || '' };
+    return { d: fmt(e.d), n: hzTxt(w, 'n'), r: hzTxt(w, 'r'), x: w.x || '' };
   }
   function hzHwBefore(sid, n, s) {
     const d0 = dayDate(n, s.day);
@@ -5636,6 +5666,12 @@ window.__shd = () =>
   }
   /* ---------- بدء فصل جديد: نسخة من الفصل السابق بطلابه وحلقاته، والخطط تكمل من حيث وقف كل طالب ---------- */
   const TERMC = () => S.cfg.terms.find(t => t.id === S.cfg.cur) || S.cfg.terms[0];
+  // الفصل الجاري اليوم: إذا بدأنا فصلاً تاريخه لم يأتِ بعد فالتحضير يبقى في السابق حتى يوم البداية
+  const TNOW = () => {
+    const t = TERMC(),
+      p = t.from && S.cfg.terms.find(x => x.id === t.from);
+    return p && parse(t.start) > today0() ? p : t;
+  };
   // موضع وقوف الطالب: بعد آخر ما سمّعه، وإذا ما سُجّل له تسميع فمن الورد القادم في خطته
   function stopOf(st, rv) {
     const pl = plOf(st.id, rv);
@@ -5807,9 +5843,11 @@ window.__shd = () =>
       });
       t.pro = 1;
       saveSt();
+      movedB(L);
       log('ترقية الحلقات وتخريج طلاب ' + top.name);
     }
     if (z.close) old.closed = true;
+    UNDO.length = 0;
     S.cfg.terms.push(t);
     S.cfg.cur = t.id;
     ui.term = t.id;
@@ -5849,6 +5887,7 @@ window.__shd = () =>
     S.bonus = S.bonus.filter(b => !(b.term === t.id && b.carry));
     saveBn();
     delete p.closed;
+    UNDO.length = 0;
     S.cfg.terms = S.cfg.terms.filter(x => x !== t);
     S.cfg.cur = p.id;
     ui.term = p.id;
@@ -6485,8 +6524,9 @@ window.__shd = () =>
   const snap = () => JSON.stringify([S.cfg, S.students, S.bonus, S.all]);
   function pushUndo(b) {
     if (readOnly) return;
-    if (b !== snap()) {
-      UNDO.push(b);
+    const a = snap();
+    if (b !== a) {
+      UNDO.push([b, a]);
       if (UNDO.length > 30) UNDO.shift();
     }
     showUndo();
@@ -6522,30 +6562,33 @@ window.__shd = () =>
       showUndo();
       return;
     }
-    const [c, st, bn, all] = JSON.parse(b);
-    const J = JSON.stringify;
-    if (J(c) !== J(S.cfg)) {
-      S.cfg = norm(c);
+    const [c0, s0, b0, w0] = JSON.parse(b[0]),
+      [c1, s1, b1, w1] = JSON.parse(b[1]),
+      J = JSON.stringify,
+      un = (x, y, z) => rebase(flat(y || {}), x || {}, z || {}),
+      unL = (x, y, z) => {
+        const m = l => new Map((l || []).map(o => [o.id, o])),
+          X = m(x), Y = m(y),
+          o = (z || []).filter(q => X.has(q.id) || !Y.has(q.id)).map(q => (X.has(q.id) && Y.has(q.id) && J(X.get(q.id)) !== J(Y.get(q.id)) ? un(X.get(q.id), Y.get(q.id), q) : q));
+        X.forEach((q, id) => { if (!Y.has(id) && !o.some(k => k.id === id)) o.push(q); });
+        return o;
+      };
+    if (J(c0) !== J(c1)) {
+      S.cfg = norm(un(c0, c1, S.cfg));
       saveCfg();
     }
-    if (J(st) !== J(S.students)) {
-      S.students = st;
+    if (J(s0) !== J(s1)) {
+      S.students = unL(s0, s1, S.students);
       saveSt();
     }
-    if (J(bn) !== J(S.bonus)) {
-      S.bonus = bn;
+    if (J(b0) !== J(b1)) {
+      S.bonus = unL(b0, b1, S.bonus);
       saveBn();
     }
-    new Set(Object.keys(all).concat(Object.keys(S.all))).forEach(id => {
-      const a = all[id];
-      if (J(a) === J(S.all[id])) return;
-      if (a) {
-        S.all[id] = a;
-        persist('weeks/' + id, () => S.all[id]);
-      } else {
-        delete S.all[id];
-        delWeekDoc(id);
-      }
+    new Set(Object.keys(w0).concat(Object.keys(w1))).forEach(id => {
+      if (J(w0[id]) === J(w1[id])) return;
+      S.all[id] = un(w0[id], w1[id], S.all[id]);
+      persist('weeks/' + id, () => S.all[id]);
     });
     log('تراجع عن آخر تعديل');
     toast('تم التراجع');
@@ -6604,9 +6647,9 @@ window.__shd = () =>
   ui.unlock = new Set();
   function isLocked(n) {
     const t = TERM();
-    if (!readOnly && t.closed) return !wkOpen(n);
+    if (!readOnly && t.closed && t !== TNOW()) return !wkOpen(n);
     if (readOnly || S.cfg.lock === false) return false;
-    if (t.id === S.cfg.cur && n >= weekByDate(t)) return false;
+    if (t === TNOW() && n >= weekByDate(t)) return false;
     return !wkOpen(n);
   }
   function wkOpen(n) {
@@ -6701,7 +6744,7 @@ window.__shd = () =>
             N++;
             if (ATT.has(k)) A++;
             if (k === 'a') ab++;
-            pts += ptsOf(k, s.pid) + (s.tasmee && ATT.has(k) ? tasPts(tasOf(n, s.key)[st.id]) : 0);
+            pts += ptsOf(k, s.pid) + (s.tasmee && ATT.has(k) ? tasPts(tasOf(n, s.key)[st.id]) : 0) + (ATT.has(k) ? hzPts(hzOf(n, s.key)[st.id] || {}) : 0);
           }
           cells.push(x ? { t: x.s, hex: x.hex, dark: k === 'e' } : '—');
         });
@@ -7196,7 +7239,9 @@ window.__shd = () =>
         r = w.rec[ui.sess] || (w.rec[ui.sess] = {}),
         s = sessions(n).find(x => x.key === ui.sess);
       let c = 0;
+      const vg = ringVis();
       AS()
+        .filter(x => !vg || D.act !== 'fillall' || vg.items.includes(x))
         .filter(x => D.act === 'fillall' || (x.b || '') === D.fill || (!D.fill && !S.cfg.batches.some(b => b.id === x.b)))
         .forEach(x => {
           if (!r[x.id]) {
@@ -7311,8 +7356,13 @@ window.__shd = () =>
         return;
       }
       if (await ask('حذف «' + b.name + '»؟', 'حذف')) {
+        const L = S.students.filter(s => s.b === b.id);
         S.cfg.batches = S.cfg.batches.filter(x => x !== b);
         saveCfg();
+        if (L.length) {
+          saveSt();
+          movedB(L);
+        }
         log('حذف ' + b.name);
         render();
       }
@@ -7418,17 +7468,18 @@ window.__shd = () =>
         render();
         break;
       }
-      case 'clearsess':
-        if (await ask('مسح تحضير هذا اليوم؟', 'مسح')) {
+      case 'clearsess': {
+        const vg = ringVis();
+        if (await ask('مسح تحضير هذا اليوم' + (vg ? ' لـ' + vg.b.name : grouped(AS()).filter(g => g.items.length).length > 1 ? ' لكل الحلقات' : '') + '؟', 'مسح')) {
           const w = week(n),
             s = sessions(n).find(x => x.key === ui.sess);
-          delete w.rec[ui.sess];
-          delete w.tas[ui.sess];
+          (vg ? vg.items : AS()).forEach(x => ['rec', 'tas'].forEach(f => w[f][ui.sess] && delete w[f][ui.sess][x.id]));
           saveWk(n);
           log('مسح تحضير ' + sessLabel(n, s));
           render();
         }
         break;
+      }
       case 'addprog':
         S.cfg.programs.push({ id: uid(), name: 'برنامج جديد', days: [], tasmee: false });
         saveCfg();
@@ -8228,7 +8279,7 @@ window.__shd = () =>
             s.pname,
             pill(k),
             tv ? { t: TASM[tv].l, hex: TASM[tv].hex } : '—',
-            sgn(ptsOf(k, s.pid) + tasPts(tv))
+            sgn(ptsOf(k, s.pid) + tasPts(tv) + (ATT.has(k) ? hzPts(hzOf(n, s.key)[st.id] || {}) : 0))
           ]
         });
       });
@@ -8626,7 +8677,7 @@ window.__shd = () =>
             batchName(st.b),
             k ? STM[k].l : '',
             tv ? TASM[tv].l : '',
-            k ? ptsOf(k, s.pid) + tasPts(tv) : '',
+            k ? ptsOf(k, s.pid) + tasPts(tv) + (ATT.has(k) ? hzPts(hzOf(n, s.key)[st.id] || {}) : 0) : '',
             nt
           ]);
         });
@@ -9942,22 +9993,24 @@ window.__shd = () =>
       set: async d => {
         const id = bk(path);
         if (!id || !BASE[id])
-          return (id && id[0] === '@' ? r.set(fsE(d), { merge: true }) : r.set(fsE(d))).then(() => {
-            if (id && id[0] !== '@') BASE[id] = flat(d);
-          });
+          return id ? r.set(fsE(d), { merge: true }) : r.set(fsE(d));
         const ops = fdiff(BASE[id], flat(d));
         if (!ops.length) return;
         const args = [];
         ops.forEach(([p, v]) => {
           args.push(new FP(...p), v === undefined ? DEL : fsE(v));
         });
+        const b0 = BASE[id];
+        BASE[id] = flat(d);
         try {
           await r.update(...args);
         } catch (e) {
           if (e && e.code === 'not-found') await r.set(fsE(d));
-          else throw e;
+          else {
+            BASE[id] = b0;
+            throw e;
+          }
         }
-        BASE[id] = flat(d);
       }
     });
     const Q = q => ({
@@ -10133,7 +10186,7 @@ window.__shd = () =>
           );
           const w = S.all[id],
             lo = w ? wkPart(w, b) : null,
-            bs = BASE[K],
+            bs = BASE[K] || (pending(K) ? {} : null),
             nv = lo && bs && fdiff(bs, flat(lo)).length ? rebase(bs, lo, sv) : sv;
           BASE[K] = flat(sv);
           wkPut(id, b, nv);
@@ -10144,7 +10197,10 @@ window.__shd = () =>
     };
     db.doc('app/config').onSnapshot(s => {
       if (!s.metadata.fromCache) CFGX = s.exists;
-      if (!pending('app/config')) S.cfg = norm(s.exists ? s.data() : null);
+      if (!pending('app/config')) {
+        S.cfg = norm(s.exists ? s.data() : null);
+        if (ready) autoWeeks();
+      }
       if (!s.metadata.fromCache) {
         loaded.cfg = true;
         myBk().forEach(startB);
@@ -10533,7 +10589,10 @@ window.__shd = () =>
     };
     db.doc('app/config').onSnapshot(s => {
       if (!s.metadata.fromCache) CFGX = s.exists;
-      if (!pending('app/config')) S.cfg = norm(s.exists ? s.data() : null);
+      if (!pending('app/config')) {
+        S.cfg = norm(s.exists ? s.data() : null);
+        if (ready) autoWeeks();
+      }
       if (!s.metadata.fromCache) {
         loaded.cfg = true;
         afterLoad();
