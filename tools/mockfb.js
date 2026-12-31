@@ -30,3 +30,6 @@ const auth={languageCode:'',get currentUser(){return cur?mk(cur):null},onAuthSta
 const fs={enablePersistence:async()=>{},terminate:async()=>{},clearPersistence:async()=>{},batch:()=>{const ops=[];return {set:(r,d)=>{ops.push(()=>r.set(d))},delete:r=>{ops.push(()=>r.delete())},commit:async()=>{for(const f of ops)await f()}}},doc:docRef,collection:p=>coll(p),collectionGroup:n=>({get:async()=>{const db=load();return {docs:Object.keys(db).filter(k=>{const a=k.split('/');return a.length>=2&&a[a.length-2]===n}).map(k=>{const d=docSnap(k,db[k]);d.ref=Object.assign(docRef(k),{path:k});return d})}}})};const firestore=()=>fs;firestore.FieldPath=FieldPath;firestore.FieldValue={delete:()=>DEL,arrayUnion:(...x)=>({__au:x})};
 window.firebase={__mock:1,initializeApp:()=>{},auth:()=>auth,firestore};
 })();
+
+// في الاختبارات تُفتح كل الأقسام المطوية حتى تصل الأزرار، إلا إذا طلب الاختبار غير ذلك (localStorage.KEEPFOLDS)
+(()=>{window.__folds=1;if(localStorage.getItem('KEEPFOLDS'))return;const f=()=>document.querySelectorAll('details.fold:not([open]),details.sted:not([open]),details.rgr:not([open])').forEach(d=>{d.open=true});new MutationObserver(f).observe(document.documentElement,{childList:true,subtree:true})})();

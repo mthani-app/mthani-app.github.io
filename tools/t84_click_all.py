@@ -66,7 +66,7 @@ async def main():
         await A.add_init_script("window.print=()=>{};")
         await seed(A)
         n_portal = 0
-        for v in ['take', 'stats', 'cases', 'students', 'settings', 'help']:
+        for v in ['take', 'stats', 'cases', 'exam', 'students', 'settings', 'help']:
             await A.goto(U + '#' + v); await A.wait_for_timeout(500)
             await crawl(A, v)
             # جولة ثانية على صفحة الطلاب بعد فتح ملف طالب
@@ -76,7 +76,7 @@ async def main():
           d['meta/access'].editors=['t@x.com'];d['meta/access'].hal={'t@x.com':[b]};const a=JSON.parse(localStorage.getItem('MOCKAUTH'));a['t@x.com']={pw:'123456',verified:true};
           localStorage.setItem('MOCKAUTH',JSON.stringify(a));localStorage.setItem('MOCKFS',JSON.stringify(d));sessionStorage.setItem('MOCKCUR','t@x.com')}""")
         await A.goto(U + '#take'); await A.reload(); await A.wait_for_timeout(3500)
-        for v in ['take', 'stats', 'cases', 'students', 'settings', 'help']:
+        for v in ['take', 'stats', 'cases', 'exam', 'students', 'settings', 'help']:
             await A.goto(U + '#' + v); await A.wait_for_timeout(500)
             await crawl(A, v)
         n_teacher = clicked - n_admin

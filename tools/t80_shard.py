@@ -87,7 +87,7 @@ async def main():
         await login(T0)
         st = await pg.evaluate("()=>{const {S}=__shd();return {ids:S.students.map(x=>x.id),all:JSON.stringify(S.all)}}")
         chk('teacher without halaqa sees nothing', st['ids'] == [] and 's1' not in st['all'] and 's2' not in st['all'], st)
-        chk('teacher without halaqa gets a note', 'ما تحددت حلقتك' in await pg.inner_text('main'))
+        chk('teacher without halaqa gets a note', 'يحدد المدير حلقتك' in await pg.inner_text('main'))
 
         # 3) المعلم الثاني
         await login(T2)

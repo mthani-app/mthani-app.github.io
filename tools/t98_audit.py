@@ -1,48 +1,5 @@
 """فحص الأخطاء التي وُجدت في المراجعة: التراجع، والانقطاع، والنقل، والترقية، والمسح، وحذف حلقة، والتزامن، والأسبوع، والفصل القادم، وكل الأسماء خيالية."""
-import asyncio, datetime, json, os, sys
-from playwright.async_api import async_playwright
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-U = 'http://localhost:8769/'
-MOCK = open(os.path.join(ROOT, 'tools', 'mockfb.js'), encoding='utf-8').read()
-ACC = {'admins': ['a@x.com'], 'sups': ['s@x.com'], 'editors': ['t1@x.com', 't2@x.com'], 'viewers': [], 'names': {}, 'hal': {'t1@x.com': ['h1'], 't2@x.com': ['h2']}}
-KD = 'jalsa@%d' % ((datetime.date.today().weekday() + 1) % 7)
-BAD = []
-def ok(n, c, x=''):
-    print(('ok   ' if c else 'FAIL ') + n, '' if c else x)
-    if not c: BAD.append(n)
-def sun(o=0):
-    d = datetime.date.today(); d -= datetime.timedelta(days=(d.weekday() + 1) % 7)
-    return (d + datetime.timedelta(days=7 * o)).isoformat()
-def base(start, weeks=1, **k):
-    st = lambda b, L: {'list': [{'id': i, 'name': n, 'b': b} for i, n in L]}
-    return {'meta/access': ACC, 'app/shard': {'v': 1},
-            'app/config': {'terms': [dict({'id': 't1', 'name': 'أول', 'start': start, 'weeks': weeks}, **k)], 'cur': 't1',
-                           'batches': [{'id': 'h1', 'name': 'الأولى'}, {'id': 'h2', 'name': 'الثانية'}],
-                           'programs': [{'id': 'jalsa', 'name': 'الجلسة', 'days': [0, 1, 2, 3, 4, 5, 6]}]},
-            'bt/h1/app/students': st('h1', [('s1', 'سالم أحمد'), ('s2', 'سعد علي')]),
-            'bt/h2/app/students': st('h2', [('s3', 'فهد عمر'), ('s4', 'ماجد زيد')])}
-async def ctx(b, db, mock=MOCK):
-    c = await b.new_context(viewport={'width': 390, 'height': 900})
-    await c.route('https://**/*', lambda r: r.abort())
-    await c.route('https://www.gstatic.com/firebasejs/**', lambda r: r.fulfill(body=mock, content_type='application/javascript'))
-    p = await c.new_page(); await p.goto(U)
-    au = {e: {'pw': '123456', 'verified': True} for e in ['a@x.com', 's@x.com', 't1@x.com', 't2@x.com']}
-    await p.evaluate("([a,d])=>{localStorage.clear();localStorage.setItem('MOCKAUTH',JSON.stringify(a));localStorage.setItem('MOCKFS',JSON.stringify(d))}", [au, db])
-    await p.close(); return c
-ERR = []
-async def login(c, em, h='take'):
-    p = await c.new_page(); p.on('pageerror', lambda e: ERR.append(str(e)))
-    await p.goto(U + '#' + h); await p.wait_for_timeout(700)
-    for _ in range(2):
-        if await p.locator('#aEm').count():
-            await p.fill('#aEm', em); await p.fill('#aPw', '123456'); await p.click('[data-au="in"]'); await p.wait_for_timeout(2300)
-    await p.evaluate("(document.querySelector('[data-tv=list]')||{click(){}}).click()"); await p.wait_for_timeout(250)
-    return p
-dbs = lambda p: p.evaluate("()=>JSON.parse(localStorage.getItem('MOCKFS'))")
-mark = lambda p, s, k: p.evaluate(f"document.querySelector('[data-sid={s}][data-st={k}]').click()")
-rec = lambda D, h, w='w1': {k: v for d in ((D.get(f'bt/{h}/weeks/{w}') or {}).get('rec') or {}).values() for k, v in d.items()}
-S = '()=>JSON.parse(JSON.stringify(__mt.S()))'
-async def yes(p): await p.locator('.dlg [data-a="1"]').click()
+from tlib import *
 
 async def undo(b):
     c = await ctx(b, base(sun())); A = await login(c, 'a@x.com'); T = await login(c, 't2@x.com')
@@ -117,12 +74,4 @@ async def future(b):
     await A.evaluate("document.querySelector('[data-act=newterm]').click()"); await A.fill('#ntName', 'ثان'); await A.click('[data-x="go"]'); await yes(A); await A.wait_for_timeout(1500)
     T = await login(c, 't1@x.com'); await mark(T, 's1', 'p'); await T.wait_for_timeout(1300); D = await dbs(T)
     ok('today stays in running term', rec(D, 'h1', 'w2') == {'s1': 'p'}, [k for k in D if 'weeks' in k])
-async def main():
-    async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
-        for f in (undo, undoterm, offline, move, promote, delhal, cut, clear, together, newweek, future):
-            try: await f(b)
-            except Exception as e: ok(f.__name__ + ' ran', False, str(e)[:400])
-        await b.close()
-    print('errs', ERR)
-asyncio.run(main()); sys.exit(1 if BAD else 0)
+run(undo, undoterm, offline, move, promote, delhal, cut, clear, together, newweek, future)
