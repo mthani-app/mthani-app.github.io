@@ -142,7 +142,7 @@ td.big{font-weight:700}
 .lg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:16px}
 .lg .mut{font-size:16px;white-space:nowrap}
 .msg textarea{min-height:170px;font-size:17px}
-.srow.s5{grid-template-columns:minmax(0,1fr) 150px auto auto auto}
+.srow.s5{grid-template-columns:minmax(0,1fr) 150px auto auto auto}.srow.s5 .bt{grid-column:1}
 .filters .acts{grid-column:1/-1}
 .hb.ab{grid-template-columns:minmax(100px,180px) minmax(0,1fr) auto}.hb.ab span:last-child{white-space:nowrap;font-size:16px;font-weight:500}
 .hp{display:grid;grid-template-columns:70px minmax(0,1fr) 92px;gap:6px}
@@ -873,7 +873,7 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
     });
   }
   // للاختبارات فقط: يشتغل مع مكتبة المحاكي tools/mockfb.js، وما يرجع شي على الموقع الحقيقي
-Object.defineProperty(window, '__mt', { get: () => (window.firebase && window.firebase.__mock ? { S: () => S, stu, planSegs, planNow, planBox, courseOf, segTxt, fmt: d => fmt(d), PC: () => (PCACHE.ver = (PCACHE.ver || 0) + 1) } : undefined) });
+Object.defineProperty(window, '__mt', { get: () => (window.firebase && window.firebase.__mock ? { S: () => S, stu, planSegs, planNow, planBox, planAt, courseOf, segTxt, stopOf, hzNext, fmt: d => fmt(d), PC: () => (PCACHE.ver = (PCACHE.ver || 0) + 1) } : undefined) });
 window.__shd = () =>
     window.firebase && window.firebase.__mock ? { SHD, S, week, saveWk, saveBn, saveSt, saveCs, saveTr, stu, movePl, persist, log } : null;
   const UIDF = () => {
@@ -2274,7 +2274,7 @@ window.__shd = () =>
    .join('')}</select><button class="btn" data-act="bulk">إضافة الكل</button></div></details>`;
     }
     grouped(act).forEach(g => {
-      h += `<div class="grp"><h3>${esc(g.b.name)} <span class="mut">(${g.items.length})</span></h3>`;
+      h += `<div class="grp"><h3>${esc(g.b.name)} <span class="mut">(${g.items.length})${g.b.t ? ' · المعلم: ' + esc(g.b.t) : ''}</span></h3>`;
       if (!g.items.length) h += '<div class="mut" style="padding:8px 0">لا يوجد طلاب في هذه الحلقة.</div>';
       g.items.forEach(s => {
         h += `<div class="srow s5">${S.cfg.sort === 'custom' && !readOnly ? `<span class="ord"><button class="xb" data-ord="${esc(s.id)}|-1" aria-label="فوق">▲</button><button class="xb" data-ord="${esc(s.id)}|1" aria-label="تحت">▼</button></span>` : ''}<input type="text" value="${esc(s.name)}" data-ren="${esc(s.id)}" aria-label="اسم الطالب"${readOnly ? ' disabled' : ''}><select data-mv="${esc(s.id)}" aria-label="الحلقة"${readOnly ? ' disabled' : ''}>${wBatches()
@@ -2295,7 +2295,7 @@ window.__shd = () =>
       `<details style="margin-top:8px"><summary>أرقام أولياء الأمور ${noPh ? '(ناقص ' + noPh + ')' : '(مكتملة)'}</summary><p class="mut">اكتب الرقم ويتحفظ لحاله، ويستخدم في رسائل الغياب وواتساب.</p>${act.map(x => `<div class="srow trow"><span>${esc(x.name)}</span><input type="text" inputmode="tel" data-phone="${esc(x.id)}" value="${esc(ar(x.phone || ''))}" placeholder="٠٥٠٠٠٠٠٠٠٠" aria-label="جوال ولي أمر ${esc(x.name)}"${readOnly ? ' disabled' : ''}></div>`).join('')}</details>`;
     h += '<h2>الحلقات</h2><p class="mut">رتّب الحلقات من الأعلى للأدنى، لأن الترقية تنقل كل حلقة للتي فوقها.</p>';
     S.cfg.batches.forEach((b, i) => {
-      h += `<div class="srow s5"><input type="text" value="${esc(b.name)}" data-bren="${esc(b.id)}" aria-label="اسم الحلقة"${cfgRO() ? ' disabled' : ''}><span class="mut">${act.filter(s => s.b === b.id).length} طالب</span>${cfgRO() ? '' : `<button class="btn g s" data-bup="${i}" ${i ? '' : 'disabled'} aria-label="أعلى">▲</button><button class="btn g s" data-bdn="${i}" ${i < S.cfg.batches.length - 1 ? '' : 'disabled'} aria-label="أدنى">▼</button><button class="btn dg s" data-bdel="${esc(b.id)}">حذف</button>`}</div>`;
+      h += `<div class="srow s5"><input type="text" value="${esc(b.name)}" data-bren="${esc(b.id)}" aria-label="اسم الحلقة"${cfgRO() ? ' disabled' : ''}><span class="mut">${act.filter(s => s.b === b.id).length} طالب</span>${cfgRO() ? '' : `<button class="btn g s" data-bup="${i}" ${i ? '' : 'disabled'} aria-label="أعلى">▲</button><button class="btn g s" data-bdn="${i}" ${i < S.cfg.batches.length - 1 ? '' : 'disabled'} aria-label="أدنى">▼</button><button class="btn dg s" data-bdel="${esc(b.id)}">حذف</button>`}<input type="text" class="bt" value="${esc(b.t || '')}" data-btch="${esc(b.id)}" placeholder="اسم معلم الحلقة" aria-label="معلم ${esc(b.name)}"${cfgRO() ? ' disabled' : ''}></div>`;
     });
     if (!cfgRO())
       h += `<form class="form edit" id="addB" style="margin-top:10px;grid-template-columns:minmax(0,1fr) auto"><input type="text" id="bName" placeholder="اسم حلقة جديدة"><button class="btn">إضافة حلقة</button></form>
@@ -3147,7 +3147,7 @@ window.__shd = () =>
     ['التقارير', 'من «الإحصائيات»: صورة أو PDF أو ملف إكسل، ومن ملف الطالب تقريره الخاص.'],
     [
       'فصل أو سنة جديدة',
-      'من «الإعدادات» ← الفصول الدراسية ← بدء فصل جديد. وتقدر تختار ترقية الحلقات معه بنفس الضغطة. السجل القديم يبقى وترجع له متى ما بغيت.'
+      'من «الإعدادات» ← الفصول الدراسية ← «بدء فصل دراسي جديد». تكتب اسمه وتاريخيه، وتختار: الخطط تكمل من حيث وقف كل طالب أو تبقى كما هي، والنقاط تبدأ من الصفر أو ينتقل الرصيد، وترقية الحلقات عند الحاجة. سجل الفصل السابق يبقى للقراءة، ويمكن إلغاء البدء ما دام الفصل الجديد بلا تحضير.'
     ],
     ['بدون إنترنت', 'تقدر تحضّر عادي، وأول ما يرجع النت ينرسل كل شي لحاله.'],
     ['الموقع علق أو ما فتح', 'حدّث الصفحة مرتين. وإذا طلعت شاشة «الموقع ما اشتغل» اضغط «إعادة تحميل نظيفة».'],
@@ -4144,6 +4144,7 @@ window.__shd = () =>
       t += `<span class="hzc"><b>حفظ:</b> ${esc(hzTxt(h, 'n'))}${h.ng ? ` <i style="--c:${GRM[h.ng].hex}">${GRM[h.ng].l}</i>` : ''}${+h.ne ? ` · ${ar(h.ne)} خطأ` : ''}${+h.nt ? ` · ${ar(h.nt)} تنبيه` : ''}</span>`;
     if (h && okR(h.r))
       t += `<span class="hzc"><b>مراجعة:</b> ${esc(hzTxt(h, 'r'))}${h.rg ? ` <i style="--c:${GRM[h.rg].hex}">${GRM[h.rg].l}</i>` : ''}${+h.re ? ` · ${ar(h.re)} خطأ` : ''}</span>`;
+    if (h && okR(h.t)) t += `<span class="hzc"><b>تثبيت:</b> ${esc(hzTxt(h, 't'))}</span>`;
     {
       const hw = !h ? hzHwBefore(st.id, n, s) : null;
       if (hw && (okR(hw.n) || okR(hw.r) || hw.x))
@@ -5128,6 +5129,15 @@ window.__shd = () =>
     if (m && m.rv && m.rv.s) return Object.assign({}, m.rv, { sid, pause: m.pause || [], abs: !!m.abs, start: m.rv.start || m.start });
     return P[sid + '_rv'] || null;
   };
+  // الخطة التي كانت سارية في يوم معيّن: بعد بدء فصل جديد تبقى خطة الفصل السابق محفوظة في pl.old لتُعرض مع سجله
+  const plOn = (sid, d, rv) => {
+    const m = plOf(sid) || null;
+    if (!m || !(m.old || []).length || d >= m.start) return plOf(sid, rv);
+    const o = m.old.filter(x => x.start && x.start <= d).sort((a, b) => (a.start < b.start ? 1 : -1))[0];
+    if (!o) return plOf(sid, rv);
+    if (!rv) return Object.assign({ sid }, o);
+    return o.rv && o.rv.s ? Object.assign({}, o.rv, { sid, pause: o.pause || [], abs: !!o.abs, start: o.rv.start || o.start }) : null;
+  };
   const paused = (pl, d) => (pl.pause || []).some(x => d >= x.from && (!x.to || d < x.to));
   const amtAt = (pl, d) => {
     let n = +pl.n || 5;
@@ -5163,8 +5173,8 @@ window.__shd = () =>
       i = AL[g];
     return 'سورة ' + QN[s - 1] + ' آية ' + ar(a) + ' (ص' + ar(TL.P[i]) + ' س' + ar(TL.LN[i]) + ')';
   }
-  function planSegs(st, extra, rv) {
-    const pl = plOf(st.id, rv);
+  function planSegs(st, extra, rv, pl0) {
+    const pl = pl0 || plOf(st.id, rv);
     if (!pl || !pl.start) return [];
     const up = pl.dir === 'up',
       today = iso(today0()),
@@ -5204,11 +5214,12 @@ window.__shd = () =>
     return out;
   }
   function planAt(st, date, rv) {
-    const segs = planSegs(st, 16, rv),
-      k = iso(date),
+    const k = iso(date),
+      P0 = plOn(st.id, k, rv),
+      segs = P0 ? planSegs(st, 16, rv, P0) : [],
       i = segs.findIndex(x => x.iso === k);
     if (i < 0) return null;
-    const N = rv ? 0 : tNof(st);
+    const N = rv ? 0 : tNof(st, P0);
     return { seg: segs[i], prev: segs.slice(Math.max(0, i - N), i), next: segs[i + 1] || null, N };
   }
   function planNow(st, rv) {
@@ -5345,10 +5356,15 @@ window.__shd = () =>
     [30, 'وجهان'],
     [38, 'وجهان ونصف'],
     [45, 'ثلاثة أوجه'],
-    [60, 'أربعة أوجه']
+    [60, 'أربعة أوجه'],
+    [75, 'خمسة أوجه'],
+    [90, 'ستة أوجه'],
+    [120, 'ثمانية أوجه'],
+    [150, 'عشرة أوجه'],
+    [300, 'جزء كامل']
   ];
   // العدد مع المعدود بالعربي: ١ سطر واحد، ٢ سطران، ٣–١٠ أسطر، ١١ فأكثر سطراً
-  const cntAr = (n, one, two, few, many) => (+n === 1 ? one : +n === 2 ? two : +n >= 3 && +n <= 10 ? ar(n) + ' ' + few : ar(n) + ' ' + many);
+  const cntAr = (n, one, two, few, many) => (+n === 1 ? one : +n === 2 ? two : +n % 100 >= 3 && +n % 100 <= 10 ? ar(n) + ' ' + few : ar(n) + ' ' + many);
   const nSatr = n => cntAr(n, 'سطر واحد', 'سطران', 'أسطر', 'سطراً');
   const nMaq = n => cntAr(n, 'مقطع واحد', 'مقطعان', 'مقاطع', 'مقطعاً');
   const amtTxt = (n, u) => {
@@ -5502,11 +5518,11 @@ window.__shd = () =>
     const fin = (x, sq) => {
       if (!x.s || x.s < 1 || x.s > 114) return 'اختر السورة';
       if (!x.a || x.a < 1 || x.a > QC[x.s - 1]) return 'رقم الآية من ١ إلى ' + ar(QC[x.s - 1]);
-      if ((x.mode || 'fixed') !== 'seq' && (!x.n || x.n < 1 || x.n > 60)) return 'عدد الأسطر من ١ إلى ٦٠';
+      if ((x.mode || 'fixed') !== 'seq' && (!x.n || x.n < 1 || x.n > 300)) return 'عدد الأسطر من ١ إلى ٣٠٠';
       if (x.mode === 'seq') {
         const ok = sq.filter(n => +n > 0);
         if (!ok.length) return 'أضف يوماً واحداً على الأقل';
-        if (ok.some(n => n > 60)) return 'عدد الأسطر من ١ إلى ٦٠';
+        if (ok.some(n => n > 300)) return 'عدد الأسطر من ١ إلى ٣٠٠';
         x.seq = ok;
       } else {
         delete x.seq;
@@ -5618,6 +5634,231 @@ window.__shd = () =>
     document.body.appendChild(o);
     info();
   }
+  /* ---------- بدء فصل جديد: نسخة من الفصل السابق بطلابه وحلقاته، والخطط تكمل من حيث وقف كل طالب ---------- */
+  const TERMC = () => S.cfg.terms.find(t => t.id === S.cfg.cur) || S.cfg.terms[0];
+  // موضع وقوف الطالب: بعد آخر ما سمّعه، وإذا ما سُجّل له تسميع فمن الورد القادم في خطته
+  function stopOf(st, rv) {
+    const pl = plOf(st.id, rv);
+    if (!pl || !pl.start) return null;
+    const up = pl.dir === 'up',
+      k = rv ? 'r' : 'n',
+      E = hzEntries(st.id).filter(e => iso(e.d) >= pl.start && okR(e.h[k]) && e.h[k + 'g'] !== '1');
+    if (E.length) {
+      const h = E[E.length - 1].h,
+        L = [h[k]].concat(h[k + '2'] || []).filter(okR),
+        r = L[L.length - 1],
+        g = nextA(gix(r[2], Math.min(r[3], QC[r[2] - 1])), up);
+      return g < 0 ? { done: 1 } : { g, said: 1 };
+    }
+    const td = iso(today0()),
+      segs = planSegs(st, 1, rv),
+      nx = segs.find(x => x.iso >= td && x.A);
+    if (nx) return { g: nx.A[0] };
+    return segs.done ? { done: 1 } : { g: planStartG(pl) };
+  }
+  // يعيد بداية الخطة إلى موضع الوقوف من تاريخ الفصل الجديد، ويحفظ الخطة السابقة لعرضها مع سجل فصلها
+  function movePlan(st, start, tid) {
+    const m = plOf(st.id);
+    if (!m || !m.start) return null;
+    const a = stopOf(st),
+      r = m.rv && m.rv.s ? stopOf(st, true) : null,
+      n = clone(m),
+      put = (x, z) => {
+        const y = sa(z.g);
+        x.s = y[0];
+        x.a = y[1];
+        x.p = TL.P[AL[z.g]];
+        x.l = TL.LN[AL[z.g]];
+        x.start = start;
+        const now = amtAt(x, start);
+        delete x.amt;
+        x.n = now;
+      };
+    if (!a || a.done) return null;
+    const prev = clone(m);
+    delete prev.old;
+    prev.term = tid;
+    n.old = (m.old || []).concat([prev]).slice(-6);
+    put(n, a);
+    n.mode = n.mode === 'seq' ? 'seq' : 'fixed';
+    delete n.tbl;
+    n.pause = (n.pause || []).filter(x => !x.to).map(x => ({ from: start }));
+    if (r && !r.done) put(n.rv, r);
+    else if (n.rv && n.rv.s) n.rv.start = start;
+    return n;
+  }
+  function openTerm() {
+    const old = TERMC(),
+      B = S.cfg.batches,
+      A = AS(),
+      planned = A.filter(s => (plOf(s.id) || {}).start).length,
+      d0 = addD(sunday(today0()), 7),
+      o = document.createElement('div');
+    o.className = 'ov';
+    const seg = (id, L) =>
+      `<div class="tseg" data-seg="${id}">${L.map((x, i) => `<button class="${i ? '' : 'on'}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+    o.innerHTML = `<div class="dlg hzd"><div class="phead"><div><h2 style="margin:0">بدء فصل دراسي جديد</h2><div class="mut">نسخة من «${esc(old.name)}»: ${cntAr(B.length, 'حلقة واحدة', 'حلقتان', 'حلقات', 'حلقة')} و${cntAr(A.length, 'طالب واحد', 'طالبان', 'طلاب', 'طالباً')}</div></div><button class="btn g" data-x="close">إغلاق</button></div>
+  <div class="hzr"><b>اسم الفصل الجديد</b><input type="text" id="ntName" placeholder="مثلاً: الفصل الدراسي الثاني ١٤٤٨" style="width:100%"></div>
+  <div class="hzr"><b>تاريخ البداية</b>${hpick('nts', d0, '')}</div>
+  <div class="hzr"><b>تاريخ النهاية المتوقع</b>${hpick('nte', addD(d0, 7 * 18 - 3), '')}<div class="mut" id="ntI"></div></div>
+  <div class="hzr"><b>خطط الطلاب</b>${seg('plans', [['cont', 'تكمل من حيث وقف الطالب'], ['keep', 'تبقى كما هي']])}<p class="mut" id="ntP"></p></div>
+  <div class="hzr"><b>نقاط الطلاب</b>${seg('pts', [['zero', 'تبدأ من الصفر'], ['carry', 'ينتقل الرصيد معهم']])}</div>
+  <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="ntCl" checked> أرشفة «${esc(old.name)}»: يبقى سجله للقراءة ولا يُحضَّر فيه</label>
+  ${B.length > 1 ? `<label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="ntPro"> ترقية الحلقات: كل حلقة إلى التي فوقها، وطلاب «${esc(B[0].name)}» إلى الأرشيف كمتخرّجين</label>` : ''}
+  <div class="aerr" id="ntE"></div><div class="acts" style="margin-top:12px"><button class="btn" data-x="go">بدء الفصل</button></div></div>`;
+    const V = { plans: 'cont', pts: 'zero' };
+    const span = () => {
+      const a = sunday(readH('nts')),
+        b = readH('nte');
+      return { a, b, w: Math.floor((b - a) / 864e5 / 7) + 1 };
+    };
+    const info = () => {
+      const z = span();
+      $('#ntI').textContent = z.b <= z.a ? 'تاريخ النهاية قبل البداية' : ar('طول الفصل ' + z.w + ' أسبوعاً، وأول أسبوع يبدأ الأحد ' + hlong(z.a));
+      $('#ntP').textContent = ar(
+        V.plans === 'cont'
+          ? cntAr(planned, 'خطة واحدة', 'خطتان', 'خطط', 'خطة') + ': تبدأ من الآية التالية لآخر تسميع مسجّل للطالب، بنفس مقداره واتجاهه.'
+          : 'الخطة تستمر على أيامها بدون تغيير موضعها.'
+      );
+    };
+    o.addEventListener('change', info);
+    o.addEventListener('input', () => ($('#ntE').textContent = ''));
+    o.addEventListener('click', async e => {
+      const t = e.target;
+      if (t === o || t.dataset.x === 'close') return o.remove();
+      if (t.dataset.v) {
+        const g = t.closest('[data-seg]');
+        V[g.dataset.seg] = t.dataset.v;
+        g.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t));
+        return info();
+      }
+      if (t.dataset.x !== 'go') return;
+      const z = span(),
+        nm = $('#ntName').value.trim(),
+        err = m => ($('#ntE').textContent = m);
+      if (!nm) return err('اكتب اسم الفصل الجديد');
+      if (S.cfg.terms.some(x => x.name === nm)) return err('فيه فصل بنفس الاسم');
+      if (z.b <= z.a) return err('تاريخ النهاية لازم يكون بعد البداية');
+      if (z.w > 60) return err('طول الفصل أكثر من ٦٠ أسبوعاً، راجع التاريخين');
+      if (iso(z.a) <= old.start) return err('الفصل الجديد لازم يبدأ بعد بداية «' + old.name + '»');
+      err('');
+      const pro = !!($('#ntPro') && $('#ntPro').checked);
+      if (
+        !(await ask(
+          ar(
+            'بدء «' +
+              nm +
+              '» من الأحد ' +
+              hlong(z.a) +
+              '؟\n• الطلاب والحلقات: ' +
+              cntAr(A.length, 'طالب واحد', 'طالبان', 'طلاب', 'طالباً') +
+              '، و' +
+              cntAr(B.length, 'حلقة واحدة', 'حلقتان', 'حلقات', 'حلقة') +
+              '\n• الخطط: ' +
+              (V.plans === 'cont' ? 'تكمل من حيث وقف كل طالب' : 'تبقى كما هي') +
+              '\n• النقاط: ' +
+              (V.pts === 'zero' ? 'تبدأ من الصفر' : 'ينتقل الرصيد') +
+              (pro ? '\n• ترقية الحلقات، ويتخرّج ' + cntAr(A.filter(s => s.b === B[0].id).length, 'طالب واحد', 'طالبان', 'طلاب', 'طالباً') + ' من ' + B[0].name : '') +
+              '\nسجل «' +
+              old.name +
+              '» يبقى محفوظاً.'
+          ),
+          'بدء الفصل'
+        ))
+      )
+        return;
+      t.disabled = true;
+      t.textContent = 'جاري البدء…';
+      const r = await startTerm({ name: nm, start: iso(z.a), len: z.w, plans: V.plans, pts: V.pts, close: $('#ntCl').checked, pro });
+      o.remove();
+      toast(r.bad ? 'بدأ ' + nm + '، وتعذّر نقل ' + cntAr(r.bad, 'خطة واحدة', 'خطتين', 'خطط', 'خطة') : 'بدأ ' + nm);
+      render();
+    });
+    document.body.appendChild(o);
+    info();
+  }
+  async function startTerm(z) {
+    const old = TERMC(),
+      B = S.cfg.batches,
+      A = AS(),
+      t = { id: uid(), name: z.name, start: z.start, weeks: 1, len: z.len, from: old.id },
+      M = z.plans === 'cont' ? A.map(st => [st, movePlan(st, z.start, old.id)]).filter(x => x[1]) : [];
+    if (z.pts === 'carry') {
+      const kt = ui.term;
+      ui.term = old.id;
+      const R = calc({ stW: 'all', stP: 'all', stB: 'all' }).rows;
+      ui.term = kt;
+      R.forEach(x => {
+        const p = Math.round(x.pts);
+        if (p && !x.s.arch)
+          S.bonus.push({ id: uid(), sid: x.s.id, pts: p, reason: 'رصيد «' + old.name + '»', week: 1, key: '', term: t.id, date: z.start, carry: 1 });
+      });
+      saveBn();
+    }
+    if (z.pro && B.length > 1) {
+      const top = B[0],
+        L = S.students.filter(s => !s.arch);
+      L.forEach(s => {
+        const i = B.findIndex(b => b.id === s.b);
+        if (i === 0) {
+          s.arch = true;
+          s.grad = true;
+        } else if (i > 0) s.b = B[i - 1].id;
+      });
+      t.pro = 1;
+      saveSt();
+      log('ترقية الحلقات وتخريج طلاب ' + top.name);
+    }
+    if (z.close) old.closed = true;
+    S.cfg.terms.push(t);
+    S.cfg.cur = t.id;
+    ui.term = t.id;
+    ui.week = null;
+    ui.sess = null;
+    saveCfg();
+    let bad = 0;
+    for (const [st, pl] of M) if (!st.arch && !(await savePlan(st.id, pl))) bad++;
+    autoWeeks();
+    log('بدء فصل جديد: ' + z.name + (M.length ? '، ونقل ' + (M.length - bad) + ' خطة' : ''));
+    return { bad, moved: M.length - bad };
+  }
+  // التراجع عن بدء الفصل متاح ما دام الفصل الجديد بلا تحضير ولا ترقية
+  function ntUndoable() {
+    const t = TERMC();
+    if (readOnly || !t || !t.from || t.pro || !S.cfg.terms.some(x => x.id === t.from)) return false;
+    for (let n = 1; n <= t.weeks; n++) {
+      const w = S.all[wid(n, t.id)];
+      if (w && ['rec', 'tas', 'hz'].some(k => Object.values(w[k] || {}).some(x => Object.keys(x || {}).length))) return false;
+    }
+    return true;
+  }
+  async function undoTerm() {
+    const t = TERMC(),
+      p = S.cfg.terms.find(x => x.id === t.from);
+    if (!ntUndoable()) return;
+    if (!(await ask('إلغاء بدء «' + t.name + '» والرجوع إلى «' + p.name + '»؟ ترجع الخطط إلى ما كانت عليه.', 'إلغاء البدء'))) return;
+    for (const st of S.students) {
+      const m = plOf(st.id),
+        q = m && (m.old || [])[(m.old || []).length - 1];
+      if (!q || q.term !== p.id || m.start !== t.start) continue;
+      const b = clone(q);
+      delete b.term;
+      if (m.old.length > 1) b.old = m.old.slice(0, -1);
+      await savePlan(st.id, b);
+    }
+    S.bonus = S.bonus.filter(b => !(b.term === t.id && b.carry));
+    saveBn();
+    delete p.closed;
+    S.cfg.terms = S.cfg.terms.filter(x => x !== t);
+    S.cfg.cur = p.id;
+    ui.term = p.id;
+    ui.week = null;
+    ui.sess = null;
+    saveCfg();
+    log('إلغاء بدء الفصل: ' + t.name);
+    toast('رجع «' + p.name + '»');
+    render();
+  }
   function openPlanAmt(st, rv) {
     const pl = clone(plOf(st.id, rv) || {});
     if (!pl.start) return;
@@ -5644,7 +5885,7 @@ window.__shd = () =>
       }
       if (t.dataset.x !== 'save') return;
       const n = parseInt(toL($('#paN').value), 10);
-      if (!n || n < 1 || n > 60) {
+      if (!n || n < 1 || n > 300) {
         toast('اختر المقدار');
         return;
       }
@@ -5814,10 +6055,10 @@ window.__shd = () =>
  <p class="mut">ضع 0 لإيقاف أي تنبيه. النسبة تبدأ بعد ٣ أيام مسجّلة للطالب.</p>
  <h2>الفصول الدراسية</h2>`;
     S.cfg.terms.forEach(x => {
-      h += `<div class="srow trow"><input type="text" value="${esc(x.name)}" data-tren="${esc(x.id)}" aria-label="اسم الفصل"${d}><span class="mut">${x.weeks} أسابيع · من ${esc(hlong(parse(x.start)))}${x.id === S.cfg.cur ? ' · الحالي' : ''}</span>${x.id === t.id ? '<span class="tag">معروض</span>' : `<button class="btn g s" data-tview="${esc(x.id)}">عرض</button>`}</div>`;
+      h += `<div class="srow trow"><input type="text" value="${esc(x.name)}" data-tren="${esc(x.id)}" aria-label="اسم الفصل"${d}><span class="mut">${cntAr(x.weeks, 'أسبوع واحد', 'أسبوعان', 'أسابيع', 'أسبوعاً')} · من ${esc(hlong(parse(x.start)))}${x.id === S.cfg.cur ? ' · الحالي' : x.closed ? ' · مؤرشف للقراءة' : ''}</span>${x.id === t.id ? '<span class="tag">معروض</span>' : `<button class="btn g s" data-tview="${esc(x.id)}">عرض</button>`}</div>`;
     });
     if (!readOnly)
-      h += `<details class="edit" style="margin-top:8px"><summary>بدء فصل دراسي جديد</summary><div class="form" style="grid-template-columns:minmax(0,1fr)"><input type="text" id="ntName" placeholder="اسم الفصل، مثلاً: الفصل الثاني"><div class="lbl" style="margin:4px 0 0">تاريخ البداية</div>${hpick('nts', today0(), '')}<button class="btn" data-act="newterm">بدء</button></div><p class="mut">الطلاب والحلقات والبرامج تبقى كما هي، وسجل الفصل الحالي يُحفظ وتقدر ترجع له من هنا أو من أعلى صفحة التحضير.</p></details>`;
+      h += `<div class="acts" style="margin-top:10px"><button class="btn" data-act="newterm">بدء فصل دراسي جديد</button>${ntUndoable() ? '<button class="btn g" data-act="ntundo">إلغاء بدء «' + esc(TERMC().name) + '»</button>' : ''}</div><p class="mut">الطلاب والحلقات والمعلمون يبقون كما هم، وسجل الفصل السابق يُحفظ للقراءة وترجع إليه من هنا أو من أعلى صفحة التحضير.</p>`;
     h += `<h2>أسابيع «${esc(t.name)}»</h2><div class="ptsg"><div style="grid-column:1/-1"><div class="lbl" style="margin-top:0">بداية الأسبوع الأول (يُضبط على الأحد)</div>${hpick('start', parse(t.start), d)}<div class="mut">يوافق الأحد ${hlong(parse(t.start))}</div></div>
  <div><div class="lbl" style="margin-top:0">عدد الأسابيع: ${t.weeks}</div>${readOnly ? '' : '<div class="acts"><button class="btn g s" data-act="addweek">+ أسبوع</button><button class="btn dg s" data-act="delweek">حذف آخر أسبوع</button></div>'}</div></div>
  <label class="af" style="margin:10px 0 4px">طول الفصل كاملاً بالأسابيع: يُحسب منه مقرر الطالب في «نسبة إنجاز المقرر»<input type="number" id="tLen" min="1" max="60" inputmode="numeric" value="${t.len || ''}" placeholder="مثلاً: ١٨ (اتركه فاضي إذا ما تعرفه)"${d}></label>
@@ -6362,8 +6603,9 @@ window.__shd = () =>
   /* ---------- lock finished weeks ---------- */
   ui.unlock = new Set();
   function isLocked(n) {
-    if (readOnly || S.cfg.lock === false) return false;
     const t = TERM();
+    if (!readOnly && t.closed) return !wkOpen(n);
+    if (readOnly || S.cfg.lock === false) return false;
     if (t.id === S.cfg.cur && n >= weekByDate(t)) return false;
     return !wkOpen(n);
   }
@@ -7253,66 +7495,12 @@ window.__shd = () =>
         render();
         break;
       }
-      case 'newterm': {
-        const nm = $('#ntName').value.trim() || 'فصل جديد',
-          sd = iso(readH('nts')),
-          pro = $('#ntPro') && $('#ntPro').checked,
-          B = S.cfg.batches,
-          top = B[0],
-          grads = pro && B.length > 1 ? AS().filter(s => s.b === top.id) : [];
-        if (
-          !(await ask(
-            'بدء «' +
-              nm +
-              '» من الأحد ' +
-              hlong(sunday(parse(sd))) +
-              '؟ الفصل الحالي يُحفظ كما هو.' +
-              (pro && B.length > 1
-                ? '\nومعه ترقية الحلقات:\n' +
-                  B.slice(1)
-                    .map((b, i) => '• ' + b.name + ' ← ' + B[i].name)
-                    .join('\n') +
-                  '\n• ' +
-                  top.name +
-                  ' (' +
-                  grads.length +
-                  ' طالب) ← الأرشيف كمتخرّجين'
-                : ''),
-            'بدء الفصل'
-          ))
-        )
-          return;
-        if (pro && B.length > 1) {
-          grads.forEach(s => {
-            s.arch = true;
-            s.grad = true;
-          });
-          for (let i = 1; i < B.length; i++)
-            AS()
-              .filter(s => s.b === B[i].id && !grads.includes(s))
-              .forEach(s => (s._to = B[i - 1].id));
-          S.students.forEach(s => {
-            if (s._to) {
-              s.b = s._to;
-              delete s._to;
-            }
-          });
-          saveSt();
-          log('ترقية الحلقات وتخريج ' + grads.length + ' طالب من ' + top.name);
-        }
-        const t = { id: uid(), name: nm, start: iso(sunday(parse(sd))), weeks: 1 };
-        S.cfg.terms.push(t);
-        S.cfg.cur = t.id;
-        ui.term = t.id;
-        ui.week = null;
-        ui.sess = null;
-        autoWeeks();
-        saveCfg();
-        log('بدء فصل جديد: ' + nm);
-        toast('بدأ ' + nm);
-        render();
+      case 'newterm':
+        openTerm();
         break;
-      }
+      case 'ntundo':
+        undoTerm();
+        break;
       case 'expsess':
         expSession();
         break;
@@ -7508,6 +7696,19 @@ window.__shd = () =>
         log('تغيير اسم ' + b.name + ' إلى ' + v);
         b.name = v;
         saveCfg();
+      }
+      return;
+    }
+    if (D.btch) {
+      if (!canCfg()) return;
+      const b = S.cfg.batches.find(x => x.id === D.btch),
+        v = t.value.trim();
+      if (b && v !== (b.t || '')) {
+        log(v ? 'معلم ' + b.name + ': ' + v : 'مسح اسم معلم ' + b.name);
+        if (v) b.t = v;
+        else delete b.t;
+        saveCfg();
+        toast('حُفظ اسم المعلم');
       }
       return;
     }
