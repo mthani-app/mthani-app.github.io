@@ -12,8 +12,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Aref+Ruqaa:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#EFF9F4;--ink:#143129;--mut:#47635A;--line:#CFE5DB;--card:#FFFFFF;--dk:#0B6B4F;--ye:#FFC93C;--te:#7A5200;--rd:#BF3526;--ok:#1B7A50;--sel:#0B6B4F;--selink:#fff}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0A1F19;--ink:#EEF8F3;--mut:#A9C4BA;--line:#28483D;--card:#12302A;--te:#FFC93C;--rd:#FF8D7E;--ok:#5CD6A0;--sel:#FFC93C;--selink:#10312A}}
+:root{color-scheme:light;--bg:#EFF9F4;--ink:#143129;--mut:#47635A;--line:#CFE5DB;--card:#FFFFFF;--dk:#0B6B4F;--ye:#FFC93C;--te:#7A5200;--rd:#D01010;--ok:#1B7A50;--sel:#0B6B4F;--selink:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0A1F19;--ink:#EEF8F3;--mut:#A9C4BA;--line:#28483D;--card:#12302A;--te:#FFC93C;--rd:#FF4A3D;--ok:#5CD6A0;--sel:#FFC93C;--selink:#10312A}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 "IBM Plex Sans Arabic",Tahoma,sans-serif}
 button,input,select,textarea{font-family:inherit;font-size:18px;color:inherit}
@@ -47,7 +47,7 @@ textarea{min-height:110px;resize:vertical;line-height:1.7}
 .btn.g{background:var(--bg);color:var(--ink);border:2px solid var(--line)}
 .btn.y{background:var(--ye);color:var(--dk)}
 .btn.wa{background:#1FA855;color:#fff}
-.btn.dg{background:transparent;color:var(--rd);border:2px solid color-mix(in srgb,var(--rd) 40%,transparent)}
+.btn.dg{background:transparent;color:var(--rd);border:2px solid var(--rd)}
 .btn.s{min-height:38px;padding:6px 12px;font-size:16px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
@@ -80,7 +80,7 @@ textarea{min-height:110px;resize:vertical;line-height:1.7}
 .cbox .plus{flex:1;border:0;padding:12px 8px;font-weight:700;font-size:19px;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.2}
 .cbox .plus small{font-weight:500;font-size:14px;opacity:.85}
 .cbox .minus{border:0;width:52px;font-size:24px;background:var(--bg);color:var(--mut)}
-.c-err .plus{background:color-mix(in srgb,var(--rd) 14%,var(--card));color:var(--rd)}
+.c-err .plus{background:var(--bg);color:var(--rd)}
 .c-hes .plus{background:color-mix(in srgb,var(--ye) 22%,var(--card));color:var(--te)}
 .dots{display:inline-flex;gap:4px;vertical-align:middle}
 .dots i{width:9px;height:9px;border-radius:50%;border:2px solid currentColor}
@@ -116,10 +116,10 @@ h1,h2,.top .tt b{font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;font-weigh
 :root{--ed:#C3DDD2}@media(prefers-color-scheme:dark){:root{--ed:#0A231C}}
 .cbox{overflow:visible}html[dir] :is(.btn,.cbox button,.stu){border:2px solid var(--ed);box-shadow:0 4px 0 var(--ed);margin-bottom:4px;border-radius:16px;transition:transform .16s,box-shadow .16s,background-color .22s}
 html[dir] .btn.g{background:var(--card)}html[dir] .btn:not(.g):not(.dg):not(.y):not(.wa){background:#14865F;border-color:#14865F;box-shadow:0 4px 0 #0A5A3F}html[dir] .btn.y{border-color:#FFC93C;box-shadow:0 4px 0 #D99A12}html[dir] .btn.wa{background:#14803F;border-color:#14803F;box-shadow:0 4px 0 #0B5529}
-html[dir] .c-err .plus{border-color:color-mix(in srgb,var(--rd) 34%,var(--card));box-shadow:0 4px 0 color-mix(in srgb,var(--rd) 34%,var(--card))}html[dir] .c-hes .plus{border-color:color-mix(in srgb,var(--ye) 60%,var(--card));box-shadow:0 4px 0 color-mix(in srgb,var(--ye) 60%,var(--card))}
+html[dir] .c-err .plus{border-color:var(--rd);box-shadow:0 4px 0 var(--rd)}html[dir] .c-hes .plus{border-color:color-mix(in srgb,var(--ye) 60%,var(--card));box-shadow:0 4px 0 color-mix(in srgb,var(--ye) 60%,var(--card))}
 html[dir] :is(.btn,.cbox button,.stu):active{transform:translateY(4px);box-shadow:0 0 0 var(--ed)}
 .arc button{position:absolute;width:58px;height:58px;margin:-29px;border-radius:50%;border:3px solid #fff;background:var(--a);color:var(--b);font-weight:700;font-size:24px;line-height:1;padding:0;transition:transform .16s}
-.arc button.on{box-shadow:0 0 0 5px #FFC93C}.arc button.low{background:#BF3526;color:#fff}
+.arc button.on{box-shadow:0 0 0 5px #FFC93C}.arc button.low{background:#D01010;color:#fff}
 .arc .total{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:none;color:var(--ink);padding:0}.arc .total b{font-size:46px;line-height:1.15}.arc .total small{font-size:16px;opacity:1}
 .seg{scroll-margin-top:92px;padding:16px}.seg.cur{border-color:var(--ye)}.seg-h select{min-height:44px}.seg-h input[type=text]{min-height:44px}
 .cbox{border:0;gap:6px;border-radius:18px}.cbox .plus{border-radius:18px;min-height:74px}.cbox .minus{border-radius:18px;color:var(--ink)}
@@ -278,7 +278,7 @@ ${S.length - done ? `<p class="mut">باقي ${ar(S.length - done)} ${S.length -
 <div class="arc" role="group" aria-label="المقاطع الخمسة">${st.segs
       .map((s, k) => {
         const g = segGrade(s),
-          c = ['#FFE08A;--b:#5B4200', '#FFB8A3;--b:#6B2412', '#A9DCFA;--b:#0F4563', '#C9F0B5;--b:#24501A', '#DCCBFB;--b:#432A78'][k],
+          c = ['#FFE08A;--b:#5B4200', '#FFC27A;--b:#5E3300', '#A9DCFA;--b:#0F4563', '#C9F0B5;--b:#24501A', '#9BE3DD;--b:#0C4A47'][k],
           p = spot(ang(k));
         return `<button data-go="${k}" class="${k === D.seg ? 'on' : ''}${g < 7 ? ' low' : ''}" style="--a:${c};left:${p[0].toFixed(1)}%;top:${Math.round(p[1])}px" aria-label="المقطع ${ar(k + 1)}، درجته ${ar(g)} من ١٠">${ar(g)}</button>`;
       })
