@@ -2693,7 +2693,7 @@ window.__shd = () =>
             '" onclick="setTimeout(function(){location.reload()},50)">صفحة الدخول</a></p></div>'
         );
       }
-      const d = sn.data();
+      const d = fsD(sn.data());
       applyBrand(d.title || 'حلقات جامع الهدى', d.logo || (d.hid === 'wtd' ? 'mathani-wordmark-light.svg' : ''));
       pView(portalHTML(d));
     } catch (e) {
@@ -2732,7 +2732,7 @@ window.__shd = () =>
               seen = new Set(S.students.map(x => x.portal).concat(d.sibs.map(x => x.t)));
             if (cur.exists) d.sibs = d.sibs.concat((cur.data().sibs || []).filter(x => !seen.has(x.t)));
           }
-          await FBS.doc('portal/' + t).set(Object.assign({ updated: Date.now() }, d));
+          await FBS.doc('portal/' + t).set(fsE(Object.assign({ updated: Date.now() }, d)));
           PH[t] = h;
         } else {
           await FBS.doc('portal/' + t).delete();
@@ -9903,13 +9903,37 @@ window.__shd = () =>
           : /^bt\/[^/]+\/app\/cases$/.test(p)
             ? '@' + p
             : null;
+  // السحابة ترفض قائمة داخل قائمة (مثل تسميع من سورتين)، فتُحفظ القائمة الداخلية داخل {_a} وترجع كما كانت عند القراءة
+  const plainO = v => v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
+  const fsE = v => {
+    if (Array.isArray(v)) return v.map(x => (Array.isArray(x) ? { _a: fsE(x) } : fsE(x)));
+    if (!plainO(v)) return v;
+    const o = {};
+    Object.keys(v).forEach(k => (o[k] = fsE(v[k])));
+    return o;
+  };
+  const fsD = v => {
+    if (Array.isArray(v)) return v.map(fsD);
+    if (!plainO(v)) return v;
+    const K = Object.keys(v);
+    if (K.length === 1 && K[0] === '_a' && Array.isArray(v._a)) return fsD(v._a);
+    const o = {};
+    K.forEach(k => (o[k] = fsD(v[k])));
+    return o;
+  };
+  const snD = s => Object.create(s, { data: { value: () => fsD(s.data()) } });
+  const snQ = q =>
+    Object.create(q, {
+      docs: { get: () => q.docs.map(snD) },
+      docChanges: { value: () => q.docChanges().map(c => ({ type: c.type, doc: snD(c.doc) })) }
+    });
   function wrapFS(fs) {
     const FP = firebase.firestore.FieldPath,
       DEL = firebase.firestore.FieldValue.delete();
     const W = (r, path) => ({
-      get: () => r.get(),
+      get: () => r.get().then(snD),
       update: d => r.update(d),
-      onSnapshot: (n, e) => r.onSnapshot({ includeMetadataChanges: true }, n, e),
+      onSnapshot: (n, e) => r.onSnapshot({ includeMetadataChanges: true }, s => n(snD(s)), e),
       delete: () => {
         const k = bk(path);
         if (k) delete BASE[k];
@@ -9918,19 +9942,19 @@ window.__shd = () =>
       set: async d => {
         const id = bk(path);
         if (!id || !BASE[id])
-          return (id && id[0] === '@' ? r.set(d, { merge: true }) : r.set(d)).then(() => {
+          return (id && id[0] === '@' ? r.set(fsE(d), { merge: true }) : r.set(fsE(d))).then(() => {
             if (id && id[0] !== '@') BASE[id] = flat(d);
           });
         const ops = fdiff(BASE[id], flat(d));
         if (!ops.length) return;
         const args = [];
         ops.forEach(([p, v]) => {
-          args.push(new FP(...p), v === undefined ? DEL : v);
+          args.push(new FP(...p), v === undefined ? DEL : fsE(v));
         });
         try {
           await r.update(...args);
         } catch (e) {
-          if (e && e.code === 'not-found') await r.set(d);
+          if (e && e.code === 'not-found') await r.set(fsE(d));
           else throw e;
         }
         BASE[id] = flat(d);
@@ -9939,8 +9963,8 @@ window.__shd = () =>
     const Q = q => ({
       orderBy: (f, d) => Q(q.orderBy(f, d)),
       limit: n => Q(q.limit(n)),
-      get: () => q.get(),
-      onSnapshot: (n, e) => q.onSnapshot({ includeMetadataChanges: true }, n, e)
+      get: () => q.get().then(snQ),
+      onSnapshot: (n, e) => q.onSnapshot({ includeMetadataChanges: true }, x => n(snQ(x)), e)
     });
     return { doc: p => W(fs.doc(HP(p)), p), collection: p => Q(fs.collection(HP(p))) };
   }
