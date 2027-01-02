@@ -60,6 +60,9 @@ h1{font-size:clamp(30px,5vw,44px)}h2{font-size:28px;margin:28px 0 10px}
 .nm{font-weight:500;font-size:19px;display:flex;gap:8px;align-items:center}
 .pts{font-size:16px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--card);white-space:nowrap}
 .pts.neg{color:var(--rd)}
+.mine{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}.mine .panel{margin:0;display:grid;gap:10px;align-content:start}.mine .sum{margin:0}
+.ptw{display:inline-flex;flex-wrap:wrap;gap:6px}.curc .ptw{flex:none;flex-direction:column;gap:2px;text-align:center}.curc .ptw .pts{line-height:1.5}
+@media(max-width:420px){.curc .nm{gap:6px}.curc .nm .lnk.pn{font-size:19px;gap:6px;min-width:0}.curc .nm .xb.edit{padding-inline:8px}.curc .ptw .pts{padding:1px 5px}}@media(max-width:380px){.curc .nm .lnk.pn .avt{display:none}}
 .seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:min(480px,100%)}
 .seg button{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:500;font-size:16px;cursor:pointer;padding:2px}
 .seg button.on{background:var(--c);border-color:var(--c);color:#fff}
@@ -789,6 +792,8 @@ Promise.all(p).then(function(){location.replace(location.pathname+location.searc
   // الإعدادات العامة (الحلقات، الفصول، الأسابيع، الإجازات) للمدير والمشرف فقط. المعلم يعدّلها محلياً بدون حفظ (مثل زيادة الأسبوع تلقائياً)
   const canCfg = () => !isFB() || ROLE === 'admin' || ROLE === 'sup';
   const cfgRO = () => readOnly || !canCfg();
+  // النقاط والإحصائيات للمدير والمشرف فقط. المعلم يرى ما يراه الطالب (الخطة وإنجازها والحضور) لكل طلابه
+  const seePts = () => canCfg();
   const saveCfg = () => {
     if (canCfg()) persist('app/config', () => S.cfg);
   };
@@ -1065,6 +1070,8 @@ window.__shd = () =>
     return +(t[k] == null ? P()[k] : t[k]) || 0;
   }
   const tasPts = v => (v === 'y' ? +P().ty || 0 : v === 'n' ? +P().tn || 0 : 0);
+  // نقاط التسميع ليوم واحد (سمّع أو لا، وتقديرات الحفظ والتثبيت والمراجعة)، منفصلة عن نقاط الحضور
+  const recPts = (n, s, sid, k) => (ATT.has(k) ? (s.tasmee ? tasPts(tasOf(n, s.key)[sid]) : 0) + hzPts(hzOf(n, s.key)[sid] || {}) : 0);
   const stu = id => S.students.find(x => x.id === id);
   const AS = () => S.students.filter(s => !s.arch && hOK(s.b));
   const batchName = id => (S.cfg.batches.find(b => b.id === id) || {}).name || 'بدون حلقة';
@@ -1278,6 +1285,14 @@ window.__shd = () =>
         NAVV = '';
       }
     }
+    {
+      const x = $('#nav [data-v=stats]'),
+        l = seePts() ? 'الإحصائيات' : 'الإنجاز';
+      if (x && x.lastChild.textContent !== l) {
+        x.lastChild.textContent = l;
+        NAVV = '';
+      }
+    }
     if (NAVV !== ui.view) navPill();
     document.body.classList.toggle('ro', readOnly);
     let h = '';
@@ -1289,7 +1304,7 @@ window.__shd = () =>
       h += '<div class="note">يحدد المدير حلقتك من الإعدادات، ثم يظهر لك طلابها هنا.</div>';
     if (stale) h += '<div class="note">تعذّر الوصول للبيانات حالياً، قد تكون غير محدّثة.</div>';
     if (ui.view === 'take') h += xNote();
-    h += { take: vTake, stats: vStats, cases: vCases, exam: vExam, students: vStudents, settings: vSettings, help: vHelp }[
+    h += { take: vTake, stats: seePts() ? vStats : vMine, cases: vCases, exam: vExam, students: vStudents, settings: vSettings, help: vHelp }[
       ui.view
     ]();
     // نفس المحتوى بعد الضغطة مباشرة: لا نعيد الرسم فنقطع الحركة
@@ -1422,6 +1437,7 @@ window.__shd = () =>
       tz = tasOf(n, s.key);
     const cnt = {};
     let tot = 0,
+      totT = 0,
       ty = 0,
       tn = 0;
     ST.forEach(x => (cnt[x.k] = 0));
@@ -1434,9 +1450,8 @@ window.__shd = () =>
       if (s.tasmee && ATT.has(k)) {
         if (tz[st.id] === 'y') ty++;
         if (tz[st.id] === 'n') tn++;
-        tot += tasPts(tz[st.id]);
       }
-      if (ATT.has(k)) tot += hzPts(hzOf(n, s.key)[st.id] || {});
+      totT += recPts(n, s, st.id, k);
     });
     const mh = SHD ? null : myHal(),
       gs = grouped(act).filter(g => g.items.length && (!mh || ui.allH || mh.includes(g.b.id))),
@@ -1444,12 +1459,13 @@ window.__shd = () =>
     const rowH = st => {
       const k = r[st.id];
       const tv = tz[st.id];
-      const p = ptsOf(k, s.pid) + (s.tasmee && ATT.has(k) ? tasPts(tv) : 0) + (ATT.has(k) ? hzPts(hzOf(n, s.key)[st.id] || {}) : 0);
+      const p = ptsOf(k, s.pid),
+        tp = recPts(n, s, st.id, k);
       const nt = noteOf(n, s.key, st.id);
       const bon = S.bonus
         .filter(b => b.sid === st.id && b.week === n && b.key === s.key && (b.term || 't1') === TERM().id)
         .reduce((a, b) => a + b.pts, 0);
-      return `<div class="row" data-n="${esc(st.name)}"><div class="nmw"><div class="nm">${pn(st)}${k ? `<span class="pts${p < 0 ? ' neg' : ''}">${sgn(p)}</span>` : ''}${bon ? `<span class="bon">${sgn(bon)} إضافي</span>` : ''}${readOnly ? '' : `<button class="xb edit" data-note="${esc(st.id)}">✎ ملاحظة / نقاط</button>`}</div>${nt ? `<span class="nt">${esc(nt)}</span>` : ''}${hzLine(n, s, st, k)}</div>
+      return `<div class="row" data-n="${esc(st.name)}"><div class="nmw"><div class="nm">${pn(st)}${k && seePts() ? `<span class="ptw"><span class="pts${p < 0 ? ' neg' : ''}">حضور ${sgn(p)}</span>${tp ? `<span class="pts${tp < 0 ? ' neg' : ''}">تسميع ${sgn(tp)}</span>` : ''}</span>` : ''}${bon && seePts() ? `<span class="bon">${sgn(bon)} إضافي</span>` : ''}${readOnly ? '' : `<button class="xb edit" data-note="${esc(st.id)}">✎ ملاحظة${seePts() ? ' / نقاط' : ''}</button>`}</div>${nt ? `<span class="nt">${esc(nt)}</span>` : ''}${hzLine(n, s, st, k)}</div>
    <div class="ctl"><div class="seg">${ST.map(x => `<button class="${k === x.k ? 'on ' : ''}${x.k}" style="--c:${x.hex}" data-sid="${esc(st.id)}" data-st="${x.k}" aria-pressed="${k === x.k}">${x.s}</button>`).join('')}</div>
    ${s.tasmee && ATT.has(k) ? `<div class="tas">${TAS.map(x => `<button class="${tv === x.k ? 'on' : ''}" style="--c:${x.hex}" data-tsid="${esc(st.id)}" data-tas="${x.k}" aria-pressed="${tv === x.k}">${x.l}</button>`).join('')}</div>` : ''}</div></div>`;
     };
@@ -1465,7 +1481,7 @@ window.__shd = () =>
       gs.forEach(g => {
         h += `<div class="grp" data-g="1"><h3>${esc(g.b.name)} <span class="mut">(${g.items.length})</span><span class="sp"></span>${readOnly ? '' : `<button class="btn g s edit" data-fill="${esc(g.b.id)}">الباقي حاضر</button>`}</h3>${g.items.map(rowH).join('')}</div>`;
       });
-    h += `<div class="sum">${ST.map(x => `<span class="pill" style="--c:${x.hex}"><span class="dot"></span>${x.l}: ${cnt[x.k]}</span>`).join('')}${s.tasmee ? TAS.map(x => `<span class="pill" style="--c:${x.hex}"><span class="dot"></span>${x.l}: ${x.k === 'y' ? ty : tn}</span>`).join('') : ''}<span class="pill">مجموع النقاط: ${tot}</span></div>
+    h += `<div class="sum">${ST.map(x => `<span class="pill" style="--c:${x.hex}"><span class="dot"></span>${x.l}: ${cnt[x.k]}</span>`).join('')}${s.tasmee ? TAS.map(x => `<span class="pill" style="--c:${x.hex}"><span class="dot"></span>${x.l}: ${x.k === 'y' ? ty : tn}</span>`).join('') : ''}${seePts() ? `<span class="pill">نقاط الحضور: ${tot}</span><span class="pill">نقاط التسميع: ${totT}</span>` : ''}</div>
  ${snoteHTML(n, s)}
  <div class="acts tools"><button class="btn g" data-act="expsess">صورة أو ملف</button>${Object.values(r).includes('a') ? '<button class="btn g" data-act="absmsgs">رسائل الغياب</button>' : ''}<button class="btn g s" data-act="expweek">تقرير الأسبوع</button><button class="btn g s" data-pmsgs="1">رسائل أولياء الأمور</button><button class="btn g s" data-act="blank">كشف للطباعة</button>${cfgRO() ? '' : '<button class="btn g s edit" data-act="cancelsess">إلغاء اليوم</button><button class="btn g s edit" data-act="holiday">إلغاء الأسبوع</button>'}${readOnly ? '' : '<button class="btn dg s edit" data-act="clearsess">مسح التحضير</button>'}</div>`;
     return h + '</section>' + missBox() + alertsBox(false);
@@ -2020,7 +2036,6 @@ window.__shd = () =>
           tp: 0,
           bp: 0,
           pts: 0,
-          hp: 0,
           np: 0,
           rpg: 0,
           gs: 0,
@@ -2063,7 +2078,7 @@ window.__shd = () =>
           }
           const hz = hzOf(n, s.key)[sid];
           if (hz && ATT.has(k)) {
-            o.hp += hzPts(hz);
+            o.tp += hzPts(hz);
             o.np += rngPages(hz.n) + (hz.n2 || []).reduce((a, r) => a + rngPages(r), 0);
             o.rpg += rngPages(hz.r) + (hz.r2 || []).reduce((a, r) => a + rngPages(r), 0);
             if (hz.ng) {
@@ -2082,11 +2097,12 @@ window.__shd = () =>
         const o = per[b.sid];
         if (!o || (b.term || 't1') !== TERM().id) return;
         if (W !== 'all' && +W !== b.week) return;
-        o.bp += +b.pts || 0;
+        // الرصيد المنقول من فصل سابق يبقى مع نوعه
+        o[b.of === 'a' ? 'ap' : b.of === 't' ? 'tp' : 'bp'] += +b.pts || 0;
       });
-    Object.values(per).forEach(o => (o.pts = o.ap + o.tp + o.bp + o.hp));
+    Object.values(per).forEach(o => (o.pts = o.ap + o.tp + o.bp));
     let rows = S.students
-      .filter(s => (B === 'all' || s.b === B) && hOK(s.b) && (!s.arch || per[s.id].n || per[s.id].bp))
+      .filter(s => (B === 'all' || s.b === B) && hOK(s.b) && (!s.arch || per[s.id].n || per[s.id].pts || per[s.id].bp))
       .map(s => Object.assign({ s, pct: per[s.id].n ? (per[s.id].sh + per[s.id].p + per[s.id].l) / per[s.id].n : null }, per[s.id]));
     rows.sort((a, b) => b.pts - a.pts || (b.pct || 0) - (a.pct || 0) || a.s.name.localeCompare(b.s.name, 'ar'));
     return { rows, sessCount, weekPct };
@@ -2359,13 +2375,18 @@ window.__shd = () =>
 
   function vStats() {
     const { rows, sessCount, weekPct } = calc();
-    const T = { n: 0, att: 0, pts: 0 };
+    const T = { n: 0, att: 0, ap: 0, tp: 0 };
     rows.forEach(r => {
       T.n += r.n;
       T.att += r.sh + r.p + r.l;
-      T.pts += r.pts;
+      T.ap += r.ap;
+      T.tp += r.tp;
     });
-    const top = rows.find(r => r.n || r.bp);
+    const avg = v => (rows.length ? Math.round(v / rows.length) : 0),
+      topOf = (f, l) => {
+        const t = rows.reduce((a, r) => (r[f] > (a ? a[f] : 0) ? r : a), null);
+        return `<div class="kpi"><b style="font-size:21px;line-height:1.5">${t ? esc(t.s.name) : '—'}</b>${l}${t ? ' (' + num(t[f]) + ')' : ''}</div>`;
+      };
     const X = smart();
     let h = termSel() + '<h1>إحصائيات الحضور</h1>' + alertsBox(true) + '<div class="filters" style="margin-top:12px">';
     h += `<select id="fW" aria-label="الأسبوع"><option value="all">كل الأسابيع</option>${Array.from({ length: NW() }, (_, i) => `<option value="${i + 1}"${ui.stW == i + 1 ? ' selected' : ''}>الأسبوع ${i + 1}${isHol(i + 1) ? ' (إجازة)' : ''}</option>`).join('')}</select>`;
@@ -2374,12 +2395,12 @@ window.__shd = () =>
       .map(b => `<option value="${esc(b.id)}"${ui.stB === b.id ? ' selected' : ''}>${esc(b.name)}</option>`)
       .join('')}</select>`;
     h += `<div class="acts"><button class="btn" data-mrep="1">التقرير الشهري</button><button class="btn g s" data-act="expstats">صورة أو ملف</button><button class="btn g" data-act="expterm">تقرير الفصل</button><button class="btn g" data-act="xlsx">إكسل</button></div></div>`;
-    h += `<div class="kpis"><div class="kpi"><b>${pctT(T.n ? T.att / T.n : null)}</b>نسبة الحضور</div><div class="kpi"><b>${sessCount}</b>يوم مسجّل</div><div class="kpi"><b>${rows.length ? Math.round(T.pts / rows.length) : 0}</b>متوسط النقاط للطالب</div><div class="kpi"><b style="font-size:21px;line-height:1.5">${top ? esc(top.s.name) : '—'}</b>الأعلى نقاطاً${top ? ' (' + top.pts + ')' : ''}</div></div>`;
+    h += `<div class="kpis"><div class="kpi"><b>${pctT(T.n ? T.att / T.n : null)}</b>نسبة الحضور</div><div class="kpi"><b>${sessCount}</b>يوم مسجّل</div><div class="kpi"><b>${avg(T.ap)}</b>متوسط نقاط الحضور</div><div class="kpi"><b>${avg(T.tp)}</b>متوسط نقاط التسميع</div>${topOf('ap', 'الأعلى في نقاط الحضور')}${topOf('tp', 'الأعلى في نقاط التسميع')}</div>`;
     h += insBox(X);
     if (!T.n) h += '<div class="empty">لا يوجد تحضير مسجّل لهذا الاختيار بعد.</div>';
-    let q = `<h2>جدول الطلاب</h2><div class="scroll"><table><thead><tr><th>#</th><th class="n">الطالب</th><th>الحلقة</th>${ST.map(x => `<th>${x.s}</th>`).join('')}<th>سمّع</th><th>الحضور</th><th>إضافي</th><th>النقاط</th></tr></thead><tbody>`;
+    let q = `<h2>جدول الطلاب</h2><div class="scroll"><table><thead><tr><th>#</th><th class="n">الطالب</th><th>الحلقة</th>${ST.map(x => `<th>${x.s}</th>`).join('')}<th>سمّع</th><th>الحضور</th><th>نقاط الحضور</th><th>نقاط التسميع</th><th>إضافي</th><th>المجموع</th></tr></thead><tbody>`;
     rows.forEach((r, i) => {
-      q += `<tr><td>${i + 1}</td><td class="n"><button class="lnk" data-prof="${esc(r.s.id)}">${esc(r.s.name)}</button>${r.s.arch ? ' <span class="tag">مؤرشف</span>' : ''}</td><td>${esc(batchName(r.s.b))}</td>${ST.map(x => `<td>${r[x.k] || ''}</td>`).join('')}<td>${r.ty || r.tn ? r.ty + '/' + (r.ty + r.tn) : ''}</td><td>${pctT(r.pct)}</td><td>${r.bp ? sgn(r.bp) : ''}</td><td class="big"${r.pts < 0 ? ' style="color:var(--rd)"' : ''}>${num(r.pts)}</td></tr>`;
+      q += `<tr><td>${i + 1}</td><td class="n"><button class="lnk" data-prof="${esc(r.s.id)}">${esc(r.s.name)}</button>${r.s.arch ? ' <span class="tag">مؤرشف</span>' : ''}</td><td>${esc(batchName(r.s.b))}</td>${ST.map(x => `<td>${r[x.k] || ''}</td>`).join('')}<td>${r.ty || r.tn ? r.ty + '/' + (r.ty + r.tn) : ''}</td><td>${pctT(r.pct)}</td><td class="big">${num(r.ap)}</td><td class="big">${num(r.tp)}</td><td>${r.bp ? sgn(r.bp) : ''}</td><td class="big"${r.pts < 0 ? ' style="color:var(--rd)"' : ''}>${num(r.pts)}</td></tr>`;
     });
     q += '</tbody></table></div>' + repBox() + crsStats() + hzStats() + smartBox(X);
     const t0 = today0(),
@@ -3062,15 +3083,10 @@ window.__shd = () =>
           sibs = ph
             ? S.students.filter(x => x !== st && !x.arch && x.portal && waNum(x.phone || '') === ph).map(x => ({ t: x.portal, n: x.name }))
             : [];
-        const peers = rows.filter(x => x.s.b === st.b && !x.s.arch).sort((a, b) => b.pts - a.pts),
-          rk = peers.findIndex(x => x.s.id === st.id) + 1;
         return {
           pl: planPortal(st),
           plr: planPortal(st, true),
-          rk: rk || 0,
-          rkn: peers.length,
           hz: hzPortal(st),
-          ts: termSum(st),
           sibs,
           hid: HIDN(),
           sid: st.id,
@@ -3081,10 +3097,6 @@ window.__shd = () =>
           term: TERM().name,
           pct: r.pct == null ? null : r.pct,
           c,
-          ty: r.ty || 0,
-          tn: r.tn || 0,
-          pts: r.pts || 0,
-          bp: r.bp || 0,
           weeks
         };
       });
@@ -3092,13 +3104,36 @@ window.__shd = () =>
       ui.term = keep;
     }
   }
+  const attHTML = d =>
+    `<div class="sum"><span class="pill"><b>نسبة الحضور ${pctT(d.pct)}</b></span>${ST.map(x => `<span class="pill" style="--c:${x.hex}"><span class="dot"></span>${x.l}: ${(d.c || {})[x.k] || 0}</span>`).join('')}</div>`;
+  /* صفحة المعلم: خطة كل طالب وإنجازه وحضوره، مثل ما يراه الطالب نفسه */
+  function vMine() {
+    const L = AS(),
+      D = pDataAll(L),
+      t = iso(today0());
+    let h = '<h1>إنجاز الطلاب</h1><p class="mut">خطة كل طالب وإنجازه لها وحضوره في هذا الفصل. اضغط الاسم لفتح ملفه.</p>';
+    if (!L.length) return h + '<div class="empty">يظهر طلاب حلقتك هنا بعد إضافتهم.</div>';
+    const ward = (z, l) => {
+      const x = z && !z.paused && (z.rows || [])[0];
+      return x ? `<div class="wird"><b>${l}</b><span class="mut">${x.iso === t ? 'اليوم' : esc(x.dw) + ' ' + esc(x.d)}</span>${x.w.map(w => `<div><b>${esc(w)}</b></div>`).join('')}</div>` : '';
+    };
+    grouped(L).forEach(g => {
+      if (!g.items.length) return;
+      h += `<h2>${esc(g.b.name)} <span class="mut">(${ar(g.items.length)})</span></h2><div class="mine">${g.items
+        .map(st => {
+          const d = D[L.indexOf(st)],
+            z = d.pl;
+          return `<section class="panel">${pn(st)}${!z ? '<p class="mut">بلا خطة حفظ.</p>' : (z.paused ? '<p class="mut">الخطة موقوفة مؤقتاً.</p>' : '') + (z.crs ? crsHTML(z.crs) : '')}${ward(z, 'ورد الحفظ')}${ward(d.plr, 'ورد المراجعة')}${attHTML(d)}</section>`;
+        })
+        .join('')}</div>`;
+    });
+    return h;
+  }
   function portalHTML(d, preview) {
     const lg = d.logo || (d.hid === 'wtd' ? 'mathani-logo.svg' : '');
-    const tas = d.ty + d.tn;
     let h = `<div class="portal">${preview ? '<div class="note">معاينة: هذه الصفحة التي يراها ولي الأمر من رابطه الخاص.</div>' : ''}
  <div class="phero">${d.logo ? `<img src="${esc(d.logo)}" alt="">` : d.hid === 'wtd' ? '<img src="mathani-logo.svg" alt="" class="lt"><img src="mathani-logo-dark.svg" alt="" class="dkl">' : '<img src="mathani-logo.svg" alt="" class="lt"><img src="mathani-logo-dark.svg" alt="" class="dkl">'}<div><div class="mut">${esc(d.title)} · ${esc(d.term || '')}</div><h1>${esc(d.name)}</h1><div class="mut">${esc(d.batch || '')}</div></div></div>
- ${stuMe() === PTOK ? '<div class="acts" style="justify-content:flex-end;margin-bottom:8px"><button class="btn g s" data-stuout="1">تسجيل خروج</button></div>' : ''}${d.hz && d.hz.hw ? hwHTML(d.hz.hw) : ''}<div class="kpis"><div class="kpi"><b>${pctT(d.pct)}</b>نسبة الحضور</div><div class="kpi"><b>${num(d.pts || 0)}</b>مجموع النقاط</div>${d.rk ? `<div class="kpi"><b>${ar(d.rk)} من ${ar(d.rkn)}</b>الترتيب في الحلقة</div>` : ''}${tas ? `<div class="kpi"><b>${d.ty}/${tas}</b>مرات التسميع</div>` : ''}</div>
- <div class="sum">${ST.map(x => `<span class="pill" style="--c:${x.hex};background:var(--card)"><span class="dot"></span>${x.l}: ${(d.c || {})[x.k] || 0}</span>`).join('')}</div>${termCard(d.ts)}${(d.sibs || []).length ? `<div class="note tip"><span>إخوانه في الحلقة:</span><span class="acts">${d.sibs.map(x => `<a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(location.pathname)}#p-${esc(x.t)}">${esc(x.n)}</a>`).join('')}</span></div>` : ''}${d.pl ? planPortalHTML(d.pl) : ''}${d.plr ? planPortalHTML(d.plr, 'المراجعة') : ''}${d.hz ? hzPortalHTML(d.hz) : ''}<h2>السجل أسبوعاً بأسبوع</h2>`;
+ ${stuMe() === PTOK ? '<div class="acts" style="justify-content:flex-end;margin-bottom:8px"><button class="btn g s" data-stuout="1">تسجيل خروج</button></div>' : ''}${d.hz && d.hz.hw ? hwHTML(d.hz.hw) : ''}${d.pl ? planPortalHTML(d.pl) : ''}${d.plr ? planPortalHTML(d.plr, 'المراجعة') : ''}<h2>الحضور</h2>${attHTML(d)}${(d.sibs || []).length ? `<div class="note tip"><span>إخوانه في الحلقة:</span><span class="acts">${d.sibs.map(x => `<a class="btn g s" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(location.pathname)}#p-${esc(x.t)}">${esc(x.n)}</a>`).join('')}</span></div>` : ''}${d.hz ? hzPortalHTML(d.hz) : ''}<h2>السجل أسبوعاً بأسبوع</h2>`;
     if (!(d.weeks || []).length) h += '<p class="mut">يظهر السجل هنا بعد أول تحضير.</p>';
     (d.weeks || []).forEach(w => {
       h += `<div class="wk"><b>الأسبوع ${w.n} <span class="mut">${esc(w.f || '')} – ${esc(w.t || '')}</span></b>`;
@@ -3348,8 +3383,8 @@ window.__shd = () =>
     const u = portalURL(st),
       num = waNum(st.phone || '');
     if (!isFB())
-      return `<h2>صفحة ولي الأمر</h2><p class="mut">في النسخة الكاملة لكل ولي أمر رابط خاص، فيه حضور ابنه ونقاطه، ويتحدّث تلقائياً.</p><div class="acts"><a class="btn g" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener">معاينة صفحة ولي الأمر</a></div>`;
-    let h = '<h2>صفحة ولي الأمر</h2><p class="mut">رابط خاص لولي الأمر، فيه حضور ابنه ونقاطه دون ملاحظاتكم، ويتحدّث تلقائياً.</p>';
+      return `<h2>صفحة ولي الأمر</h2><p class="mut">في النسخة الكاملة لكل ولي أمر رابط خاص، فيه خطة ابنه وإنجازه وحضوره، ويتحدّث تلقائياً.</p><div class="acts"><a class="btn g" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener">معاينة صفحة ولي الأمر</a></div>`;
+    let h = '<h2>صفحة ولي الأمر</h2><p class="mut">رابط خاص لولي الأمر، فيه خطة ابنه وإنجازه وحضوره دون ملاحظاتكم، ويتحدّث تلقائياً.</p>';
     if (!st.portal)
       return (
         h +
@@ -3361,7 +3396,7 @@ window.__shd = () =>
       ar(
         'السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب ' +
           st.name +
-          ' حفظه الله\n\nهذا رابط خاص بكم تتابعون منه حضور ابنكم ونقاطه أولاً بأول:\n'
+          ' حفظه الله\n\nهذا رابط خاص بكم تتابعون منه خطة ابنكم وإنجازه وحضوره أولاً بأول:\n'
       ) +
       u +
       '\n\n' +
@@ -3631,13 +3666,13 @@ window.__shd = () =>
     ],
     [
       'أولياء الأمور',
-      'من صفحة الطالب: «إنشاء رابط ولي الأمر» يعطيك رابطاً خاصاً فيه حضور ابنه ونقاطه. ومن صفحة التحضير: «رسائل أولياء الأمور» رسالة جاهزة لكل ولي أمر بالواتساب.'
+      'من صفحة الطالب: «إنشاء رابط ولي الأمر» يعطيك رابطاً خاصاً فيه خطة ابنه وإنجازه وحضوره. ومن صفحة التحضير: «رسائل أولياء الأمور» رسالة جاهزة لكل ولي أمر بالواتساب.'
     ],
     [
       'الطلاب الذين يحتاجون متابعة',
-      'في الإحصائيات قائمتا «يحتاجون انتباهاً» و«الأكثر تحسناً». ومن «المتابعة» تفتح حالة للطالب وتسجل كل إجراء.'
+      'في الإحصائيات (للمدير والمشرف) قائمتا «يحتاجون انتباهاً» و«الأكثر تحسناً». ومن «المتابعة» تفتح حالة للطالب وتسجل كل إجراء.'
     ],
-    ['التقارير', 'من «الإحصائيات»: صورة أو PDF أو ملف إكسل، ومن صفحة الطالب تقريره الخاص.'],
+    ['التقارير', 'من «الإحصائيات» (للمدير والمشرف): صورة أو PDF أو ملف إكسل، ومن صفحة الطالب تقريره الخاص.'],
     [
       'فصل أو سنة جديدة',
       'من «الإعدادات» ← الفصول الدراسية ← «بدء فصل دراسي جديد». تكتب اسمه وتاريخيه، وتختار: الخطط تكمل من حيث وقف كل طالب أو تبقى كما هي، والنقاط تبدأ من الصفر أو ينتقل الرصيد، وترقية الحلقات عند الحاجة. سجل الفصل السابق يبقى للقراءة، ويمكن إلغاء البدء ما دام الفصل الجديد بلا تحضير.'
@@ -5302,7 +5337,7 @@ window.__shd = () =>
   }
   function stuBox(st) {
     let h =
-      '<h2>حساب الطالب</h2><p class="mut">يدخل الطالب برقمه ورمزه فيرى حفظه وواجبه وحضوره ونقاطه وترتيبه. وولي الأمر يرى الصفحة نفسها.</p>';
+      '<h2>حساب الطالب</h2><p class="mut">يدخل الطالب برقمه ورمزه فيرى حفظه وواجبه وحضوره. وولي الأمر يرى الصفحة نفسها.</p>';
     if (!st.portal || !st.num)
       return (
         h +
@@ -6606,11 +6641,6 @@ window.__shd = () =>
     return { a: tl.filter(x => ATT.has(x.k)).length, of: tl.length, ab: c('a'), ex: c('e'), n: Math.round(Z.n * 10) / 10, t: Math.round(Z.t * 10) / 10, r: Math.round(Z.r * 10) / 10, f: Z.from, l: Z.to };
   }
   const attTxt = (a, of, ab, ex) => (of ? ar('حضر ' + a + ' من ' + of + (ab ? '، وغاب ' + ab : '') + (ex ? '، واعتذر ' + ex : '')) : '');
-  function termCard(z) {
-    if (!z || (!z.of && !z.n)) return '';
-    const k = (v, l) => (v ? `<div class="kpi"><b>${v}</b>${l}</div>` : '');
-    return `<h2>ملخص الفصل</h2><div class="kpis">${k(z.of ? ar(z.a) + ' من ' + ar(z.of) : '', 'أيام الحضور')}${k(z.n ? pgT(z.n) : '', 'وجه حفظ جديد')}${k(z.t ? pgT(z.t) : '', 'وجه تثبيت')}${k(z.r ? pgT(z.r) : '', 'وجه مراجعة')}</div>${z.l ? `<p>بدأ الفصل من <b>${esc(z.f)}</b> ووصل إلى <b>${esc(z.l)}</b>.</p>` : ''}`;
-  }
   function msgBox() {
     if (!isFB() && !local) return '';
     const d = cfgRO() ? ' disabled' : '';
@@ -6803,9 +6833,15 @@ window.__shd = () =>
       const R = calc({ stW: 'all', stP: 'all', stB: 'all' }).rows;
       ui.term = kt;
       R.forEach(x => {
-        const p = Math.round(x.pts);
-        if (p && !x.s.arch)
-          S.bonus.push({ id: uid(), sid: x.s.id, pts: p, reason: 'رصيد «' + old.name + '»', week: 1, key: '', term: t.id, date: z.start, carry: 1 });
+        if (x.s.arch) return;
+        [
+          ['a', x.ap, 'رصيد الحضور'],
+          ['t', x.tp, 'رصيد التسميع'],
+          ['', x.bp, 'رصيد إضافي']
+        ].forEach(([of, v, l]) => {
+          const p = Math.round(v);
+          if (p) S.bonus.push({ id: uid(), sid: x.s.id, pts: p, reason: l + ' من «' + old.name + '»', week: 1, key: '', term: t.id, date: z.start, carry: 1, ...(of ? { of } : {}) });
+        });
       });
       saveBn();
     }
@@ -7091,13 +7127,13 @@ window.__shd = () =>
       vAccount() +
       vHalaqa() +
       legacyBox() +
-      '<h2>النقاط العامة</h2><div class="ptsg">';
+      '<h2>النقاط العامة</h2><h3 class="sh">نقاط الحضور</h3><div class="ptsg">';
     ST.forEach(x => {
       h += `<label><span><span class="dot" style="--c:${x.hex};display:inline-block"></span> ${x.l}</span><input type="text" value="${ar(+P()[x.k] || 0)}" data-pt="${x.k}"${d}></label>`;
     });
     h += `</div><h3 class="sh">نقاط التسميع</h3><div class="scroll"><table class="ptt"><thead><tr><th class="n">التقدير</th><th>الحفظ</th><th>التثبيت</th><th>المراجعة</th></tr></thead><tbody>${GR.map(x => `<tr><td class="n"><span class="dot" style="--c:${x.hex};display:inline-block"></span> ${x.l}</td>${['g', 't', 'r'].map((q, i) => `<td><input type="text" inputmode="numeric" value="${ar(+P()[q + x.k] || 0)}" data-pt="${q}${x.k}" aria-label="${['حفظ', 'تثبيت', 'مراجعة'][i]} ${x.l}"${d}></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     h +=
-      '<p class="mut">تغيير النقاط يُطبّق على كل التحضير المسجّل. البرنامج الذي له نقاط خاصة لا يتأثر بنقاط الحضور العامة. نقاط التسميع تُضاف فوق نقاط الحضور.</p><h2>البرامج</h2>';
+      '<p class="mut">تغيير النقاط يُطبّق على كل التحضير المسجّل. البرنامج الذي له نقاط خاصة لا يتأثر بنقاط الحضور العامة. نقاط التسميع تُحسب وحدها، منفصلة عن نقاط الحضور.</p><h2>البرامج</h2>';
     S.cfg.programs.forEach(p => {
       h += `<div class="prow" style="align-items:start"><input type="text" value="${esc(p.name)}" data-pren="${esc(p.id)}" aria-label="اسم البرنامج"${d}><div><div class="days">${DAYS.map((dn, i) => `<button data-pday="${esc(p.id)}" data-d="${i}" class="${p.days.includes(i) ? 'on' : ''}"${d}>${dn}</button>`).join('')}${readOnly ? '' : `<button class="btn dg s" data-pdel="${esc(p.id)}">حذف</button>`}</div>
   <label class="chk"><input type="checkbox" data-ptas="${esc(p.id)}"${p.tasmee ? ' checked' : ''}${d}> فيه تسميع (سمّع / لم يسمّع)</label>
@@ -7181,7 +7217,7 @@ window.__shd = () =>
       else if (!readOnly)
         h += `<div class="acts" style="margin-top:8px"><button class="btn g s" data-x="newcase">فتح حالة متابعة</button></div>`;
     }
-    h += `<div class="kpis"><div class="kpi"><b>${pctT(r.pct)}</b>نسبة الحضور</div><div class="kpi"><b>${num((r.ap || 0) + (r.tp || 0))}</b>نقاط الحضور والتسميع</div><div class="kpi"><b>${sgn(r.bp || 0)}</b>نقاط إضافية</div><div class="kpi"><b>${num(r.pts || 0)}</b>المجموع</div></div>
+    h += `<div class="kpis"><div class="kpi"><b>${pctT(r.pct)}</b>نسبة الحضور</div>${seePts() ? `<div class="kpi"><b>${num(r.ap || 0)}</b>نقاط الحضور</div><div class="kpi"><b>${num(r.tp || 0)}</b>نقاط التسميع</div><div class="kpi"><b>${sgn(r.bp || 0)}</b>نقاط إضافية</div><div class="kpi"><b>${num(r.pts || 0)}</b>المجموع</div>` : ''}</div>
  <div class="sum">${ST.map(x => `<span class="pill" style="--c:${x.hex};background:var(--card)"><span class="dot"></span>${x.l}: ${r[x.k] || 0}</span>`).join('')}${TAS.map(x => `<span class="pill" style="--c:${x.hex};background:var(--card)"><span class="dot"></span>${x.l}: ${r['t' + x.k] || 0}</span>`).join('')}</div>
  ${stuTop(st)}`;
     let q = `${planBox(st)}${hzProfile(st)}<h2>ولي الأمر والملاحظات</h2><div class="form" style="grid-template-columns:minmax(0,1fr)">${(S.cfg.fields || []).map(fd => `<label class="af">${esc(fd.name)}${fldInput(fd, (st.f || {})[fd.id] || '', ro)}</label>`).join('')}<input type="text" id="pPhone" inputmode="tel" placeholder="جوال ولي الأمر، مثلاً ٠٥٠٠٠٠٠٠٠٠" value="${esc(ar(st.phone || ''))}" aria-label="جوال ولي الأمر"${ro}><textarea id="pNote" style="min-height:80px" placeholder="ملاحظات عامة: يحتاج متابعة في الحفظ، ظرف عائلي…" aria-label="ملاحظات عامة"${ro}>${esc(st.note || '')}</textarea></div>
@@ -7204,11 +7240,11 @@ window.__shd = () =>
       });
       q += '</div>';
     }
-    q += '<h2>النقاط الإضافية</h2>';
-    if (!readOnly)
+    if (seePts()) q += '<h2>النقاط الإضافية</h2>';
+    if (!readOnly && seePts())
       q += `<form class="form" id="bnForm" style="grid-template-columns:110px minmax(0,1fr) auto"><input type="text" id="bnPts" placeholder="١٠ أو -٣" aria-label="النقاط"><input type="text" id="bnWhy" placeholder="السبب" aria-label="السبب"><button class="btn">إضافة</button></form>`;
-    if (!bl.length) q += '<p class="mut">تظهر النقاط الإضافية هنا.</p>';
-    bl.forEach(b => {
+    if (!bl.length && seePts()) q += '<p class="mut">تظهر النقاط الإضافية هنا.</p>';
+    (seePts() ? bl : []).forEach(b => {
       q += `<div class="al"><span class="bon">${sgn(b.pts)}</span><span>${esc(b.reason || 'بدون سبب')}</span><span class="mut">الأسبوع ${b.week || '—'} · ${esc(b.date ? hfull(parse(b.date)) : '')}</span>${readOnly ? '' : `<button class="xb" data-bx="${esc(b.id)}">حذف</button>`}</div>`;
     });
     profEl.innerHTML = h + folds(q, 'st', ['خطة الحفظ']) + '</div>';
@@ -7487,8 +7523,8 @@ window.__shd = () =>
     o.className = 'ov';
     o.innerHTML = `<div class="dlg"><h2 style="margin:0 0 4px">${esc(st.name)}</h2><div class="mut">${s.gen ? '' : esc(s.pname) + ' · '}${DAYS[s.day]} ${bdi(fmt(dayDate(n, s.day)))}</div>
  <div class="lbl">ملاحظة على هذا اليوم</div><textarea id="nNote" style="min-height:80px" placeholder="مثلاً: استأذن مبكراً، أو سبب الاعتذار…"></textarea>
- <div class="lbl">نقاط إضافية لهذا اليوم</div><div class="form" style="grid-template-columns:110px minmax(0,1fr)"><input type="text" id="nPts" placeholder="١٠ أو -٣"><input type="text" id="nWhy" placeholder="السبب"></div>
- ${bl.map(b => `<div class="al"><span class="bon">${sgn(b.pts)}</span><span>${esc(b.reason || 'بدون سبب')}</span><button class="xb" data-bx="${esc(b.id)}">حذف</button></div>`).join('')}
+ ${seePts() ? `<div class="lbl">نقاط إضافية لهذا اليوم</div><div class="form" style="grid-template-columns:110px minmax(0,1fr)"><input type="text" id="nPts" placeholder="١٠ أو -٣"><input type="text" id="nWhy" placeholder="السبب"></div>
+ ${bl.map(b => `<div class="al"><span class="bon">${sgn(b.pts)}</span><span>${esc(b.reason || 'بدون سبب')}</span><button class="xb" data-bx="${esc(b.id)}">حذف</button></div>`).join('')}` : ''}
  <div class="acts" style="margin-top:14px"><button class="btn" data-x="save">حفظ</button><button class="btn g" data-x="close">إلغاء</button></div></div>`;
     o.querySelector('#nNote').value = noteOf(n, key, sid);
     o.addEventListener('click', e => {
@@ -7518,8 +7554,8 @@ window.__shd = () =>
           saveWk(n);
           log('ملاحظة على ' + st.name + ' — ' + sessLabel(n, s));
         }
-        const p = Math.round(+toL(o.querySelector('#nPts').value) || 0),
-          why = o.querySelector('#nWhy').value.trim();
+        const p = Math.round(+toL((o.querySelector('#nPts') || {}).value || '') || 0),
+          why = ((o.querySelector('#nWhy') || {}).value || '').trim();
         if (p) {
           S.bonus.push({ id: uid(), sid, pts: p, reason: why, week: n, key, term: TERM().id, date: iso(dayDate(n, s.day)) });
           saveBn();
@@ -7721,12 +7757,12 @@ window.__shd = () =>
       toast('لا توجد أيام حضور في هذا الأسبوع');
       return;
     }
-    const pw = blank ? 0 : 76,
+    const pw = blank ? 0 : 156,
       cw = Math.max(66, Math.min(112, Math.floor((984 - pw - 230) / ss.length))),
       nameW = 984 - pw - cw * ss.length;
     const hd = s => (s.pid === 'halaqa' ? 'الحلقة\n' + DAYS[s.day] : s.pname.replace(/\s+/, '\n'));
     const cols = [{ t: 'الطالب', w: nameW, a: 'r', b: 1 }, ...ss.map(s => ({ t: hd(s), w: cw }))];
-    if (!blank) cols.push({ t: 'النقاط', w: pw, b: 1, neg: 1 });
+    if (!blank) cols.push({ t: 'نقاط\nالحضور', w: pw / 2, b: 1, neg: 1 }, { t: 'نقاط\nالتسميع', w: pw / 2, b: 1, neg: 1 });
     const rows = [];
     let N = 0,
       A = 0,
@@ -7735,7 +7771,8 @@ window.__shd = () =>
       if (!g.items.length) return;
       rows.push({ group: g.b.name });
       g.items.forEach(st => {
-        let pts = 0;
+        let pts = 0,
+          tp = 0;
         const cells = [st.name];
         ss.forEach(s => {
           if (blank) {
@@ -7748,11 +7785,12 @@ window.__shd = () =>
             N++;
             if (ATT.has(k)) A++;
             if (k === 'a') ab++;
-            pts += ptsOf(k, s.pid) + (s.tasmee && ATT.has(k) ? tasPts(tasOf(n, s.key)[st.id]) : 0) + (ATT.has(k) ? hzPts(hzOf(n, s.key)[st.id] || {}) : 0);
+            pts += ptsOf(k, s.pid);
+            tp += recPts(n, s, st.id, k);
           }
           cells.push(x ? { t: x.s, hex: x.hex, dark: k === 'e' } : '—');
         });
-        if (!blank) cells.push(sgn(pts));
+        if (!blank) cells.push(sgn(pts), sgn(tp));
         rows.push({ cells });
       });
     });
@@ -8191,6 +8229,7 @@ window.__shd = () =>
       render();
       return;
     }
+    if (!seePts() && ['expstats', 'expterm', 'xlsx'].includes(D.act)) return;
     if (readOnly && !['expsess', 'expstats', 'expterm', 'backup', 'xlsx', 'expweek', 'blank', 'absmsgs'].includes(D.act)) return;
     const n = ui.week;
     if (
@@ -9152,24 +9191,25 @@ window.__shd = () =>
           tv = s.tasmee && ATT.has(k) ? tz[st.id] : null;
         if (STM[k]) cnt[k]++;
         if (tv === 'y') ty++;
-        const p = ptsOf(k, s.pid) + tasPts(tv);
         const cells = [st.name, pill(k)];
         if (s.tasmee) cells.push(tv ? { t: TASM[tv].l, hex: TASM[tv].hex } : '—');
-        cells.push(k ? sgn(p) : '—');
+        cells.push(k ? sgn(ptsOf(k, s.pid)) : '—', ATT.has(k) ? sgn(recPts(n, s, st.id, k)) : '—');
         rows.push({ cells });
       });
     });
     const cols = s.tasmee
       ? [
-          { t: 'الطالب', w: 420, a: 'r', b: 1 },
-          { t: 'الحالة', w: 240 },
-          { t: 'التسميع', w: 190 },
-          { t: 'النقاط', w: 134, b: 1, neg: 1 }
+          { t: 'الطالب', w: 360, a: 'r', b: 1 },
+          { t: 'الحالة', w: 200 },
+          { t: 'التسميع', w: 160 },
+          { t: 'نقاط\nالحضور', w: 132, b: 1, neg: 1 },
+          { t: 'نقاط\nالتسميع', w: 132, b: 1, neg: 1 }
         ]
       : [
-          { t: 'الطالب', w: 560, a: 'r', b: 1 },
-          { t: 'الحالة', w: 260 },
-          { t: 'النقاط', w: 164, b: 1, neg: 1 }
+          { t: 'الطالب', w: 460, a: 'r', b: 1 },
+          { t: 'الحالة', w: 220 },
+          { t: 'نقاط\nالحضور', w: 152, b: 1, neg: 1 },
+          { t: 'نقاط\nالتسميع', w: 152, b: 1, neg: 1 }
         ];
     const summary = ST.map(x => ({ t: x.l + ' ' + cnt[x.k], hex: x.hex }));
     if (s.tasmee) summary.push({ t: 'سمّع ' + ty, hex: TAS[0].hex });
@@ -9193,12 +9233,14 @@ window.__shd = () =>
         sub: TERM().name + ' · ' + filterLabel(),
         cols: [
           { t: '#', w: 40 },
-          { t: 'الطالب', w: 220, a: 'r', b: 1 },
-          { t: 'الحلقة', w: 90 },
-          ...ST.map(x => ({ t: x.s, w: 66 })),
-          { t: 'الحضور', w: 80 },
-          { t: 'إضافي', w: 68, neg: 1 },
-          { t: 'النقاط', w: 90, b: 1, neg: 1 }
+          { t: 'الطالب', w: 190, a: 'r', b: 1 },
+          { t: 'الحلقة', w: 84 },
+          ...ST.map(x => ({ t: x.s, w: 56 })),
+          { t: 'نسبة\nالحضور', w: 76 },
+          { t: 'نقاط\nالحضور', w: 78, b: 1, neg: 1 },
+          { t: 'نقاط\nالتسميع', w: 78, b: 1, neg: 1 },
+          { t: 'إضافي', w: 62, neg: 1 },
+          { t: 'المجموع', w: 80, b: 1, neg: 1 }
         ],
         rows: rows.map((r, i) => ({
           cells: [
@@ -9207,6 +9249,8 @@ window.__shd = () =>
             batchName(r.s.b).replace(/^(ال)?حلقة /, ''),
             ...ST.map(x => r[x.k] || '—'),
             pctT(r.pct),
+            num(r.ap),
+            num(r.tp),
             r.bp ? sgn(r.bp) : '—',
             r.pts
           ]
@@ -9244,7 +9288,7 @@ window.__shd = () =>
       out.push({ group: g.b.name });
       g.items.forEach(s => {
         const r = rows.find(x => x.s === s);
-        out.push({ cells: [s.name + (s.arch ? ' (مؤرشف)' : ''), ...ST.map(x => r[x.k] || '—'), r.ty || '—', pctT(r.pct), r.pts] });
+        out.push({ cells: [s.name + (s.arch ? ' (مؤرشف)' : ''), ...ST.map(x => r[x.k] || '—'), r.ty || '—', pctT(r.pct), num(r.ap), num(r.tp), num(r.pts)] });
       });
     });
     openExport(
@@ -9257,11 +9301,13 @@ window.__shd = () =>
           ...(bp[0] ? [{ t: 'الأعلى حضوراً: ' + bp[0].b.name + ' ' + pctT(bp[0].v) }] : [])
         ],
         cols: [
-          { t: 'الطالب', w: 280, a: 'r', b: 1 },
-          ...ST.map(x => ({ t: x.s, w: 66 })),
-          { t: 'سمّع', w: 80 },
-          { t: 'الحضور', w: 90 },
-          { t: 'النقاط', w: 138, b: 1, neg: 1 }
+          { t: 'الطالب', w: 230, a: 'r', b: 1 },
+          ...ST.map(x => ({ t: x.s, w: 60 })),
+          { t: 'سمّع', w: 70 },
+          { t: 'نسبة\nالحضور', w: 80 },
+          { t: 'نقاط\nالحضور', w: 84, b: 1, neg: 1 },
+          { t: 'نقاط\nالتسميع', w: 84, b: 1, neg: 1 },
+          { t: 'المجموع', w: 86, b: 1, neg: 1 }
         ],
         rows: out
       },
@@ -9288,7 +9334,8 @@ window.__shd = () =>
             s.pname,
             pill(k),
             tv ? { t: TASM[tv].l, hex: TASM[tv].hex } : '—',
-            sgn(ptsOf(k, s.pid) + tasPts(tv) + (ATT.has(k) ? hzPts(hzOf(n, s.key)[st.id] || {}) : 0))
+            sgn(ptsOf(k, s.pid)),
+            ATT.has(k) ? sgn(recPts(n, s, st.id, k)) : '—'
           ]
         });
       });
@@ -9301,19 +9348,21 @@ window.__shd = () =>
         summary: [
           { t: 'نسبة الحضور ' + pctT(r.pct) },
           ...((c => (c ? [{ t: 'إنجاز المقرر ' + pctT(c.p) }] : []))(courseOf(st))),
-          { t: 'المجموع ' + num(r.pts || 0) + ' نقطة' },
+          { t: 'نقاط الحضور ' + num(r.ap || 0) },
+          { t: 'نقاط التسميع ' + num(r.tp || 0) },
           ...ST.filter(x => r[x.k]).map(x => ({ t: x.l + ' ' + r[x.k], hex: x.hex })),
           ...(r.ty ? [{ t: 'سمّع ' + r.ty, hex: TAS[0].hex }] : []),
           ...(r.bp ? [{ t: 'إضافي ' + sgn(r.bp) }] : [])
         ],
         cols: [
           { t: 'اليوم', w: 180, a: 'r' },
-          { t: 'البرنامج', w: 300, a: 'r', b: 1 },
-          { t: 'الحالة', w: 220 },
-          { t: 'التسميع', w: 170 },
-          { t: 'النقاط', w: 114, b: 1, neg: 1 }
+          { t: 'البرنامج', w: 250, a: 'r', b: 1 },
+          { t: 'الحالة', w: 190 },
+          { t: 'التسميع', w: 150 },
+          { t: 'نقاط\nالحضور', w: 107, b: 1, neg: 1 },
+          { t: 'نقاط\nالتسميع', w: 107, b: 1, neg: 1 }
         ],
-        rows: rows.length ? rows : [{ cells: ['لا يوجد تحضير مسجّل', '', '', '', ''] }]
+        rows: rows.length ? rows : [{ cells: ['لا يوجد تحضير مسجّل', '', '', '', '', ''] }]
       },
       'تقرير-' + st.name
     );
@@ -9539,7 +9588,20 @@ window.__shd = () =>
     });
     document.body.appendChild(o);
   }
+  // المعلم: التقرير نفسه بلا أعمدة النقاط، وعرضها ينضاف لعمود الاسم
+  function noPts(z) {
+    const keep = z.cols.map(c => !/نقاط/.test(c.t)),
+      on = (_, i) => keep[i],
+      cut = z.cols.reduce((a, c, i) => a + (keep[i] ? 0 : c.w), 0);
+    let first = true;
+    return Object.assign({}, z, {
+      summary: z.summary && z.summary.filter(x => !/نقاط|^إضافي/.test(x.t)),
+      cols: z.cols.filter(on).map(c => (c.b && first ? ((first = false), Object.assign({}, c, { w: c.w + cut })) : c)),
+      rows: z.rows.map(x => (x.cells ? Object.assign({}, x, { cells: x.cells.filter(on) }) : x))
+    });
+  }
   async function openExport(spec, name) {
+    if (!seePts() && spec.cols) spec = noPts(spec);
     toast('جاري تجهيز الصورة…');
     const cv = typeof spec === 'function' ? await spec() : await drawReport(spec);
     const url = cv.toDataURL('image/png');
@@ -9659,17 +9721,17 @@ window.__shd = () =>
         r.pts
       ])
     );
-    const s2 = [['الأسبوع', 'التاريخ', 'اليوم', 'البرنامج', 'الطالب', 'الحلقة', 'الحالة', 'التسميع', 'النقاط', 'ملاحظة']];
+    const s2 = [['الأسبوع', 'التاريخ', 'اليوم', 'البرنامج', 'الطالب', 'الحلقة', 'الحالة', 'التسميع', 'نقاط الحضور', 'نقاط التسميع', 'ملاحظة']];
     for (let n = 1; n <= NW(); n++) {
       if (isHol(n)) {
-        s2.push([n, ar(hfull(dayDate(n, 0))), '', 'أسبوع إجازة', '', '', '', '', '', '']);
+        s2.push([n, ar(hfull(dayDate(n, 0))), '', 'أسبوع إجازة', '', '', '', '', '', '', '']);
         continue;
       }
       sessions(n).forEach(s => {
         const r = recOf(n, s.key),
           tz = tasOf(n, s.key);
         if (s.cx) {
-          s2.push([n, ar(hfull(dayDate(n, s.day))), DAYS[s.day], s.pname, '', '', 'يوم إجازة', '', '', '']);
+          s2.push([n, ar(hfull(dayDate(n, s.day))), DAYS[s.day], s.pname, '', '', 'يوم إجازة', '', '', '', '']);
           return;
         }
         S.students.forEach(st => {
@@ -9686,7 +9748,8 @@ window.__shd = () =>
             batchName(st.b),
             k ? STM[k].l : '',
             tv ? TASM[tv].l : '',
-            k ? ptsOf(k, s.pid) + tasPts(tv) + (ATT.has(k) ? hzPts(hzOf(n, s.key)[st.id] || {}) : 0) : '',
+            k ? ptsOf(k, s.pid) : '',
+            k ? recPts(n, s, st.id, k) : '',
             nt
           ]);
         });

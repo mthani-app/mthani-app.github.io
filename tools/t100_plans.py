@@ -40,7 +40,7 @@ async def messages(b):
     await A.evaluate("location.hash='students'"); await A.wait_for_timeout(400); await A.evaluate("navigator.clipboard.writeText=async t=>{window.__c=t}"); await A.click('[data-pmsgs]'); await A.click('[data-copy="s6"]'); await A.wait_for_timeout(200)
     m = await A.evaluate("window.__c"); ok('filled, empty lines dropped', m.startswith('أهلاً ياسر حمد') and '[' not in m and 'الصفحة' not in m and 'الحفظ:' not in m, m); ok('marked sent', 'أُرسلت ١ من ١٢' in await A.inner_text('.ov .dlg'))
     await A.click('[data-md="term"]'); await A.click('[data-copy="s1"]'); await A.wait_for_timeout(200); m = await A.evaluate("window.__c"); ok('term summary', 'وصل إلى' in m and 'المراجعة' in m and '#p-tk0' in m, m)
-    await A.wait_for_timeout(4500); P = await c.new_page(); await P.goto(U + '#p-tk0'); await P.wait_for_timeout(1500); ok('parent page has term summary', 'ملخص الفصل' in await P.inner_text('#main'))
+    await A.wait_for_timeout(4500); P = await c.new_page(); await P.goto(U + '#p-tk0'); await P.wait_for_timeout(1500); PT = await P.inner_text('#main'); ok('student page: plan, achievement, attendance only', 'إنجاز مقرر' in PT and 'نسبة الحضور' in PT and not any(x in PT for x in ['ملخص الفصل', 'الترتيب', 'نقاط']), PT[:400])
     await A.evaluate("document.querySelector('.ov').remove();location.hash='settings'"); await A.wait_for_timeout(400)
     await A.fill('[data-pt="g5"]', '9'); await A.press('[data-pt="g5"]', 'Tab'); await A.wait_for_timeout(300); await yes(A); await A.wait_for_timeout(1000); ok('hifz points change', (await dbs(A))['app/config']['points']['g5'] == 9)
 async def foldsT(b):

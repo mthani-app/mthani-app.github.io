@@ -48,6 +48,8 @@ async def main():
     assert old==await A.evaluate("JSON.stringify(__mt.planAt(__mt.stu('s0'),new Date('%sT12:00'),false).seg.A)"%iso)
     # الرصيد انتقل
     car=[x for x in S['b'] if x.get('carry')];assert car and all(x['term']==T['id'] for x in car),S['b']
+    # رصيد الحضور ورصيد التسميع ينتقلان منفصلين
+    assert {'a','t'}<={x.get('of') for x in car if x['sid']=='s0'},car
     assert S['n']==6
     if os.environ.get('SHOT'):await A.evaluate("document.querySelector('[data-act=newterm]').scrollIntoView({block:'center'})");await A.wait_for_timeout(2800);await A.screenshot(path=os.environ['SHOT']+'-after.png')
     await A.click('[data-act="ntundo"]');await A.wait_for_timeout(300);await A.click('.ov >> nth=-1 >> [data-a="1"]');await A.wait_for_timeout(2500)
